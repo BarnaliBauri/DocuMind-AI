@@ -1,0 +1,10 @@
+DocuMind AI - Document Preview Test
+
+This is a sample text document.
+
+Our application supports:
+1. Document upload
+2. Text extraction
+3. Document chunking
+4. Document storage
+5. Document preview
