@@ -20,18 +20,21 @@ from app.api.research_reports import router as research_reports_router
 from app.api.information_extraction import router as information_extraction_router
 from app.api.collections import router as collections_router
 
-from app.core.config import CORS_ORIGINS
-from app.core.config import CORS_ORIGINS, APP_ENV
-from app.core.config import validate_auth_config
+from app.core.config import (
+    CORS_ORIGINS,
+    APP_ENV,
+    validate_auth_config,
+    validate_llm_config,
+)
 
 
-# Validate authentication configuration
+# Validate application configuration before startup.
 validate_auth_config()
+validate_llm_config()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize database tables before accepting requests.
     initialize_database()
     yield
 
@@ -47,6 +50,7 @@ app = FastAPI(
 )
 
 
+# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -56,6 +60,7 @@ app.add_middleware(
 )
 
 
+# Root endpoint
 @app.get("/")
 def home():
     return {
@@ -65,11 +70,13 @@ def home():
     }
 
 
+# Health check
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
 
 
+# API routes
 app.include_router(chat_router)
 app.include_router(documents_router)
 app.include_router(search_router)
