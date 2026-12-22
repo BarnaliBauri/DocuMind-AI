@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
+import FileTypeIcon from "../../components/common/FileTypeIcon";
 import apiClient from "../../services/api/client";
 
 interface DocumentItem {
@@ -36,14 +37,12 @@ interface DocumentsResponse {
   documents: DocumentItem[];
 }
 
-// Detect file type using file_type, MIME type or filename.
 function normalizeFileType(
   fileType: string,
   filename: string = ""
 ): string {
   const type = (fileType || "").toLowerCase().trim();
 
-  // MIME type detection
   if (
     type.includes("wordprocessingml") ||
     type.includes("msword")
@@ -54,14 +53,12 @@ function normalizeFileType(
   if (type.includes("pdf")) return "pdf";
   if (type.includes("text/plain")) return "txt";
 
-  // Extension detection
   const normalized = type.replace(/^\./, "");
 
   if (["pdf", "docx", "txt"].includes(normalized)) {
     return normalized;
   }
 
-  // Filename fallback
   const name = (filename || "").toLowerCase().trim();
 
   if (name.endsWith(".docx")) return "docx";
@@ -152,7 +149,6 @@ function DocumentsPage() {
     void loadDocuments();
   }, [loadDocuments]);
 
-  // Revoke preview URL when it changes or the component unmounts.
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -161,7 +157,6 @@ function DocumentsPage() {
     };
   }, [previewUrl]);
 
-  // Preview PDF, DOCX and TXT documents.
   const handlePreview = async (document: DocumentItem) => {
     try {
       setPreviewLoading(document.id);
@@ -178,6 +173,7 @@ function DocumentsPage() {
       }
 
       setPreviewDocument(null);
+      setPreviewUrl("");
 
       const response = await apiClient.get(
         `/api/documents/${document.id}/preview`,
@@ -214,7 +210,6 @@ function DocumentsPage() {
     setPreviewError("");
   };
 
-  // Download documents using the authenticated API client.
   const handleDownload = async (document: DocumentItem) => {
     try {
       const response = await apiClient.get(
@@ -479,12 +474,10 @@ function DocumentsPage() {
                       >
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="premium-icon-tile">
-                              <FileText
-                                size={19}
-                                className="text-blue-600"
-                              />
-                            </div>
+                            <FileTypeIcon
+                              fileType={document.file_type}
+                              filename={document.original_filename}
+                            />
 
                             <div>
                               <p className="max-w-[280px] truncate text-sm font-medium text-slate-800">
