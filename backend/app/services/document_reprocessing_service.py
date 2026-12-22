@@ -1,10 +1,12 @@
 
 import tempfile
 from pathlib import Path
+from collections.abc import Iterator
 
 from app.repositories.document_repository import get_document_by_id
-from app.repositories.chunk_repository import replace_document_chunks
-
+from app.repositories.chunk_repository import (
+    replace_document_chunks_in_batches,
+)
 from app.services.document_service import extract_pages
 from app.services.chunking_service import create_document_chunks
 from app.services.document_storage_service import read_document_file
@@ -15,49 +17,59 @@ from app.services.embedding_service import (
 )
 
 
-def reprocess_document(document_id: str, user_id: str) -> dict:
+def reprocess_document(
+    document_id: str,
+    user_id: str,
+) -> dict:
     """
-    Re-extract an existing document and replace its chunks
-    and embeddings without changing its document ID.
-
-    Supports both local storage and Supabase Storage.
-
-    Existing chunks and embeddings remain intact if the
-    replacement transaction fails.
+    Reprocess a document and atomically replace its chunks
+    and embeddings using incremental embedding batches.
     """
 
-    # 1. Retrieve the document and verify ownership.
     document = get_document_by_id(document_id, user_id)
 
     if document is None:
-        raise ValueError("Document not found or access denied.")
+        raise ValueError(
+            "Document not found or access denied."
+        )
 
-    # 2. Retrieve the original document through the storage service.
-    content = read_document_file(document["stored_filename"])
+    content = read_document_file(
+        document["stored_filename"]
+    )
 
     if not content:
-        raise ValueError("The original document file is empty.")
+        raise ValueError(
+            "The stored document file is empty."
+        )
 
-    # 3. Temporarily write the document for text extraction.
-    with tempfile.NamedTemporaryFile(
-        suffix=Path(document["original_filename"]).suffix,
-        delete=False,
-    ) as temp_file:
-        temp_path = Path(temp_file.name)
-        temp_file.write(content)
+    suffix = Path(
+        document["original_filename"]
+    ).suffix or ".tmp"
+
+    temp_path = None
 
     try:
-        # 4. Extract fresh page content.
+        # Create a temporary file for the existing extraction service.
+        with tempfile.NamedTemporaryFile(
+            suffix=suffix,
+            delete=False,
+        ) as temp_file:
+
+            temp_path = Path(temp_file.name)
+            temp_file.write(content)
+
+        del content
+
         pages = extract_pages(str(temp_path))
 
         if not pages or not any(
-            page["text"].strip() for page in pages
+            page["text"].strip()
+            for page in pages
         ):
             raise ValueError(
-                "No extractable text was found in the document."
+                "No readable text found in the document."
             )
 
-        # 5. Generate fresh document chunks.
         chunks = create_document_chunks(
             pages,
             document_id,
@@ -65,85 +77,83 @@ def reprocess_document(document_id: str, user_id: str) -> dict:
 
         if not chunks:
             raise ValueError(
-                "No document chunks could be generated."
+                "No chunks could be generated from the document."
             )
 
-        # 6. Generate embeddings in small batches.
-        # Keep the records for the atomic replacement transaction.
-        embeddings = []
+        def create_embedding_batches() -> Iterator[list[dict]]:
+            """Generate one batch of embedding records at a time."""
 
-        for start in range(
-            0,
-            len(chunks),
-            EMBEDDING_BATCH_SIZE,
-        ):
-            chunk_batch = chunks[
-                start:start + EMBEDDING_BATCH_SIZE
-            ]
+            for start in range(
+                0,
+                len(chunks),
+                EMBEDDING_BATCH_SIZE,
+            ):
+                chunk_batch = chunks[
+                    start:start + EMBEDDING_BATCH_SIZE
+                ]
 
-            texts = [
-                chunk["text"] for chunk in chunk_batch
-            ]
+                texts = [
+                    chunk["text"]
+                    for chunk in chunk_batch
+                ]
 
-            vectors = list(
-                generate_embeddings_in_batches(
+                vector_batches = generate_embeddings_in_batches(
                     texts,
                     batch_size=EMBEDDING_BATCH_SIZE,
                 )
-            )
 
-            if len(vectors) != 1:
-                raise ValueError(
-                    "Unexpected embedding batch count."
-                )
+                vectors = next(vector_batches, None)
 
-            batch_vectors = vectors[0]
+                if vectors is None:
+                    raise ValueError(
+                        "No embeddings were generated."
+                    )
 
-            if len(batch_vectors) != len(chunk_batch):
-                raise ValueError(
-                    "Generated embedding count does not match "
-                    "the number of chunks."
-                )
+                if len(vectors) != len(chunk_batch):
+                    raise ValueError(
+                        "Embedding count does not match chunk count."
+                    )
 
-            for chunk, vector in zip(
-                chunk_batch,
-                batch_vectors,
-            ):
-                embeddings.append({
-                    "document_id": document_id,
-                    "chunk_index": chunk["chunk_index"],
-                    "embedding": vector,
-                    "model_name": MODEL_NAME,
-                })
+                embedding_records = [
+                    {
+                        "document_id": document_id,
+                        "chunk_index": chunk["chunk_index"],
+                        "embedding": vector,
+                        "model_name": MODEL_NAME,
+                    }
+                    for chunk, vector in zip(
+                        chunk_batch,
+                        vectors,
+                    )
+                ]
 
-            del vectors
-            del batch_vectors
-            del texts
-            del chunk_batch
+                yield embedding_records
 
-        if len(embeddings) != len(chunks):
-            raise ValueError(
-                "Total embedding count does not match chunk count."
-            )
+                del embedding_records
+                del vectors
+                del texts
+                del vector_batches
+                del chunk_batch
 
-        # 7. Atomically replace chunks, embeddings and metadata.
-        replaced_count = replace_document_chunks(
+        replaced_count = replace_document_chunks_in_batches(
             document_id=document_id,
             user_id=user_id,
             chunks=chunks,
-            embeddings=embeddings,
+            embedding_batches=create_embedding_batches(),
             total_pages=len(pages),
         )
 
         return {
             "document_id": document_id,
-            "filename": document["original_filename"],
             "total_pages": len(pages),
             "total_chunks": replaced_count,
-            "processing_status": "completed",
-            "message": "Document reprocessed successfully.",
+            "embeddings_generated": replaced_count,
+            "status": "completed",
+            "message": (
+                "Document reprocessed successfully."
+            ),
         }
 
     finally:
-        # Always remove the temporary document.
-        temp_path.unlink(missing_ok=True)
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
