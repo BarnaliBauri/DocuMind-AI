@@ -1,9 +1,9 @@
-from pathlib import Path
+﻿from pathlib import Path
 from app.services.document_service import extract_text
 
 # Path to the PDF uploaded earlier
 PDF_PATH = Path(
-    "storage/documents/a2052a17-a881-4de7-acd8-1c19ea857ebb.pdf"
+    "backend/storage/documents/a2052a17-a881-4de7-acd8-1c19ea857ebb.pdf"
 )
 
 
@@ -19,3 +19,5 @@ def test_pdf_text_extraction():
 
 if __name__ == "__main__":
     test_pdf_text_extraction()
+
+

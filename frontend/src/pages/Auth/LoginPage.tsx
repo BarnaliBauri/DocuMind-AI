@@ -1,4 +1,4 @@
-
+﻿
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { isAxiosError } from "axios";
@@ -65,10 +65,13 @@ function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login({
-        email: email.trim(),
-        password,
-      });
+      await login(
+  {
+    email: email.trim(),
+    password,
+  },
+  rememberMe
+);
 
       navigate("/dashboard", { replace: true });
     } catch (error: unknown) {
@@ -95,10 +98,10 @@ function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="auth-page flex min-h-screen">
 
       {/* Left promotional section */}
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 p-12 text-white lg:flex lg:w-1/2 xl:p-16">
+      <section className="auth-brand-panel relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex lg:w-1/2 xl:p-16">
 
         <div className="absolute -right-32 top-20 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-indigo-300/20 blur-3xl" />
@@ -185,9 +188,9 @@ function LoginPage() {
       </section>
 
       {/* Login form section */}
-      <section className="flex w-full items-center justify-center px-6 py-12 lg:w-1/2">
+      <section className="auth-form-panel flex w-full items-center justify-center px-6 py-12 lg:w-1/2">
 
-        <div className="w-full max-w-md">
+        <div className="auth-form-card w-full max-w-md">
 
           {/* Mobile logo */}
           <div className="mb-10 flex items-center gap-3 lg:hidden">
@@ -243,7 +246,7 @@ function LoginPage() {
                   placeholder="you@example.com"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                  className="w-full auth-input w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
 
@@ -285,7 +288,7 @@ function LoginPage() {
                   placeholder="Enter your password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-12 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                  className="w-full auth-input w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-12 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
 
                 <button
@@ -349,7 +352,7 @@ function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="auth-submit flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? "Signing in..." : "Sign In"}
               {!isSubmitting && <ArrowRight size={18} />}
@@ -376,7 +379,7 @@ function LoginPage() {
               to="/"
               className="text-xs font-medium text-slate-400 transition hover:text-blue-600"
             >
-              ← Back to homepage
+              â† Back to homepage
             </Link>
           </div>
 

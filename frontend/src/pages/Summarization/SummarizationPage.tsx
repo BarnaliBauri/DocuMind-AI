@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
+import DocumentFileIcon from "../../components/documents/DocumentFileIcon";
 import {
   getAllDocuments,
   type DocumentItem,
@@ -207,7 +208,7 @@ function SummarizationPage() {
       title="AI Summarization"
       description="Turn your documents into clear, structured insights."
     >
-      <div className="mx-auto max-w-6xl space-y-8 pb-10">
+      <div className="premium-workspace mx-auto max-w-6xl space-y-8 pb-10">
 
         {/* Premium hero section */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-700 via-violet-700 to-purple-800 p-8 text-white shadow-xl shadow-indigo-200/40 md:p-10">
@@ -246,7 +247,7 @@ function SummarizationPage() {
         </section>
 
         {/* Document selection */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+        <section className="premium-panel rounded-2xl p-6 md:p-8">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
               <FileText size={22} />
@@ -304,6 +305,17 @@ function SummarizationPage() {
                   </option>
                 ))}
               </select>
+              {getSelectedDocumentInfo() && (
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                  <DocumentFileIcon
+                    fileName={getSelectedDocumentInfo()?.original_filename}
+                    size="sm"
+                  />
+                  <span className="min-w-0 truncate text-sm font-medium text-slate-700">
+                    {getSelectedDocumentInfo()?.original_filename}
+                  </span>
+                </div>
+              )}
 
               {/* Two summarization options */}
               <div className="grid gap-4 md:grid-cols-2">
@@ -453,7 +465,7 @@ function SummarizationPage() {
 
         {/* Summary result */}
         {summaryResult && !busy && (
-          <section className="animate-in fade-in slide-in-from-bottom-4 duration-500 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="animate-in fade-in slide-in-from-bottom-4 duration-500 premium-panel overflow-hidden rounded-2xl">
             <div className="flex flex-col justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-indigo-50/50 p-6 sm:flex-row sm:items-center">
               <div>
                 <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">
@@ -470,15 +482,13 @@ function SummarizationPage() {
                   )}
                 </div>
 
-                <h3 className="text-lg font-bold text-slate-900">
-                  {summaryResult.document_name}
+                <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                  <DocumentFileIcon fileName={summaryResult.document_name} size="md" />
+                  <span className="min-w-0 truncate">{summaryResult.document_name}</span>
                 </h3>
 
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1">
-                    <FileText size={13} />
-                    {summaryResult.total_chunks} chunks analyzed
-                  </span>
+                  
 
                   <span className="flex items-center gap-1">
                     <Clock size={13} />
@@ -531,7 +541,7 @@ function SummarizationPage() {
               return (
                 <div
                   key={item.title}
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/50"
+                  className="group premium-panel rounded-2xl p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/50"
                 >
                   <div className="mb-4 inline-flex rounded-xl bg-indigo-50 p-3 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
                     <Icon size={21} />

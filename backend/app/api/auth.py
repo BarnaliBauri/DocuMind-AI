@@ -7,13 +7,17 @@ from app.schemas.auth import (
     UserRegister,
     UserLogin,
     UserResponse,
-    TokenResponse
+    TokenResponse,
+    ProfileUpdate,
+    PasswordChange
 )
 
 from app.services.auth_service import (
     register_user,
     authenticate_user,
-    create_access_token
+    create_access_token,
+    update_profile,
+    change_user_password
 )
 
 
@@ -93,3 +97,62 @@ def get_me(
 ):
 
     return current_user
+
+
+# ------------------------------------------
+# UPDATE PROFILE
+# ------------------------------------------
+
+@router.patch(
+    "/me",
+    response_model=UserResponse
+)
+def update_me(
+    request: ProfileUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+
+    try:
+        user = update_profile(
+            user_id=current_user["id"],
+            full_name=request.full_name
+        )
+
+        return user
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error)
+        )
+
+
+# ------------------------------------------
+# CHANGE PASSWORD
+# ------------------------------------------
+
+@router.post(
+    "/change-password",
+    status_code=status.HTTP_200_OK
+)
+def change_password(
+    request: PasswordChange,
+    current_user: dict = Depends(get_current_user)
+):
+
+    try:
+        change_user_password(
+            user_id=current_user["id"],
+            current_password=request.current_password,
+            new_password=request.new_password
+        )
+
+        return {
+            "message": "Password updated successfully."
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error)
+        )

@@ -1,4 +1,4 @@
-
+﻿
 import { useNavigate } from "react-router-dom";
 import {
   User,
@@ -34,7 +34,7 @@ function SettingsPage() {
       title="Settings"
       description="Manage your account and workspace preferences."
     >
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="premium-workspace mx-auto w-full max-w-5xl space-y-7 sm:space-y-8">
 
         {/* Page heading */}
         <section>
@@ -58,7 +58,7 @@ function SettingsPage() {
         </section>
 
         {/* Profile card */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="premium-panel rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-md sm:p-6">
 
           <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 pb-6">
 
@@ -98,7 +98,7 @@ function SettingsPage() {
 
             <div className="mt-5 grid gap-5 md:grid-cols-2">
 
-              <div className="rounded-xl bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
                 <div className="flex items-center gap-2 text-sm text-slate-500">
                   <User className="h-4 w-4" />
                   Full Name
@@ -109,7 +109,7 @@ function SettingsPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
                 <div className="flex items-center gap-2 text-sm text-slate-500">
                   <Mail className="h-4 w-4" />
                   Email Address
@@ -120,7 +120,7 @@ function SettingsPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
                 <div className="flex items-center gap-2 text-sm text-slate-500">
                   <CalendarDays className="h-4 w-4" />
                   Account Created
@@ -131,7 +131,7 @@ function SettingsPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-slate-50 p-4">
+              <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
                 <div className="flex items-center gap-2 text-sm text-slate-500">
                   <ShieldCheck className="h-4 w-4" />
                   Account Status
@@ -147,7 +147,7 @@ function SettingsPage() {
         </section>
 
         {/* Session management */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="premium-panel rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-md sm:p-6">
 
           <div className="flex items-start gap-3">
             <div className="rounded-lg bg-red-50 p-2">

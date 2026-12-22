@@ -1,5 +1,4 @@
-
-import { Search, Bell, LogOut } from "lucide-react";
+﻿import { Search, Bell, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
@@ -25,73 +24,64 @@ function Header({ title, description }: HeaderProps) {
     .toUpperCase() || "DM";
 
   return (
-    <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-8">
-
-      {/* Page information */}
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
+    <header className="relative z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 pl-16 pr-3 py-3 shadow-[0_2px_12px_rgba(15,23,42,0.025)] backdrop-blur-xl sm:min-h-[76px] sm:gap-4 sm:pl-16 sm:pr-5 lg:pl-7 lg:pr-7 xl:pl-9 xl:pr-9">
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-xl">
           {title}
         </h2>
-
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-0.5 hidden max-w-[48vw] truncate text-xs font-medium text-slate-500 sm:block sm:text-[13px]">
           {description}
         </p>
       </div>
 
-      {/* Header actions */}
-      <div className="flex items-center gap-5">
-
-        {/* Search */}
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
-          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500 transition hover:bg-slate-100"
+          aria-label="Search documents"
+          title="Search documents"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/80 text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
         >
-          <Search size={17} />
-          <span>Search documents</span>
-          <span className="ml-4 rounded border border-slate-200 bg-white px-2 py-0.5 text-xs">
-            Ctrl K
-          </span>
+          <Search size={19} />
         </button>
 
-        {/* Notifications */}
         <button
           type="button"
           aria-label="Notifications"
-          className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+          title="Notifications"
+          className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-slate-500 transition hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900"
         >
-          <Bell size={20} />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-600" />
+          <Bell size={19} />
+          <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" />
         </button>
 
-        {/* User profile */}
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-            {initials}
-          </div>
+        <div className="hidden h-9 w-px bg-slate-200 sm:block" />
 
-          <div className="hidden lg:block">
-            <p className="text-sm font-semibold text-slate-800">
-              {user?.full_name || "User"}
-            </p>
-            <p className="text-xs text-slate-500">
-              {user?.email || ""}
-            </p>
-          </div>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-gradient-to-br from-blue-100 via-indigo-100 to-blue-50 text-sm font-bold text-blue-700 shadow-sm">
+          {initials}
         </div>
 
-        {/* Logout */}
+        <div className="hidden min-w-0 xl:block">
+          <p className="max-w-36 truncate text-sm font-semibold text-slate-800">
+            {user?.full_name || "User"}
+          </p>
+          <p className="max-w-36 truncate text-xs text-slate-500">
+            {user?.email || ""}
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+          className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:px-3"
+          aria-label="Logout"
         >
-          <LogOut size={17} />
-          <span>Logout</span>
+          <LogOut size={16} className="transition group-hover:-translate-x-0.5" />
+          <span className="hidden sm:inline">Logout</span>
         </button>
-
       </div>
     </header>
   );
 }
 
 export default Header;
+

@@ -1,11 +1,11 @@
-
+﻿
 from pathlib import Path
 
 from app.services.document_service import extract_pages
 
 
 PDF_PATH = Path(
-    "storage/documents/33068eea-242a-4d10-8a85-caa7630614f1.pdf"
+    "backend/storage/documents/33068eea-242a-4d10-8a85-caa7630614f1.pdf"
 )
 
 
@@ -31,3 +31,5 @@ def test_pdf_page_extraction():
 
 if __name__ == "__main__":
     test_pdf_page_extraction()
+
+

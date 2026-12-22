@@ -1,4 +1,3 @@
-
 from app.repositories.embedding_repository import (
     get_embeddings_by_document
 )
@@ -28,12 +27,11 @@ def semantic_search(
     min_similarity: float = 0.30
 ) -> list[dict]:
     """
-    Search a document using semantic similarity.
+    Search one document using semantic similarity.
 
     Only the document owner can search its contents.
     """
 
-    # 1. Validate inputs.
     if not query or not query.strip():
         raise ValueError("Search query cannot be empty.")
 
@@ -50,15 +48,9 @@ def semantic_search(
         raise ValueError("min_similarity must be a number.")
 
     if not 0.0 <= min_similarity <= 1.0:
-        raise ValueError(
-            "min_similarity must be between 0 and 1."
-        )
+        raise ValueError("min_similarity must be between 0 and 1.")
 
-    # 2. Verify document ownership.
-    document = get_document_by_id(
-        document_id,
-        user_id
-    )
+    document = get_document_by_id(document_id, user_id)
 
     if document is None:
         raise ValueError("Document not found.")
@@ -66,7 +58,6 @@ def semantic_search(
     if document["processing_status"] != "completed":
         raise ValueError("Document is not ready for searching.")
 
-    # 3. Generate query embedding.
     query_embedding = generate_query_embedding(query)
 
     if len(query_embedding) != 384:
@@ -74,15 +65,11 @@ def semantic_search(
             "Query embedding must contain 384 dimensions."
         )
 
-    # 4. Retrieve document embeddings.
-    stored_embeddings = get_embeddings_by_document(
-        document_id
-    )
+    stored_embeddings = get_embeddings_by_document(document_id)
 
     if not stored_embeddings:
         return []
 
-    # 5. Retrieve original document chunks.
     chunks = get_chunks_by_document(document_id)
 
     chunks_by_index = {
@@ -90,13 +77,10 @@ def semantic_search(
         for chunk in chunks
     }
 
-    # 6. Compare query against stored embeddings.
     search_results = []
 
     for stored_embedding in stored_embeddings:
-
         chunk_index = stored_embedding["chunk_index"]
-
         chunk = chunks_by_index.get(chunk_index)
 
         if chunk is None:
@@ -109,12 +93,8 @@ def semantic_search(
                 f"Embedding dimension mismatch at chunk {chunk_index}."
             )
 
-        score = cosine_similarity(
-            query_embedding,
-            vector
-        )
+        score = cosine_similarity(query_embedding, vector)
 
-        # 7. Filter low-similarity results.
         if score < min_similarity:
             continue
 
@@ -127,11 +107,130 @@ def semantic_search(
             "similarity_score": score
         })
 
-    # 8. Sort by highest similarity.
     search_results.sort(
         key=lambda item: item["similarity_score"],
         reverse=True
     )
 
-    # 9. Return only the requested number of results.
     return search_results[:top_k]
+
+
+def multi_document_semantic_search(
+    query: str,
+    document_ids: list[str],
+    user_id: str,
+    top_k_per_document: int = 3,
+    total_top_k: int = 15,
+    min_similarity: float = 0.30
+) -> list[dict]:
+    """
+    Retrieve evidence independently from multiple owned documents.
+
+    Each document is searched separately through semantic_search(),
+    preserving its ownership and processing-status validation.
+
+    Results are selected in balanced rounds across documents, then
+    sorted by similarity. Duplicate references to the same chunk
+    within a document are discarded.
+    """
+
+    if not query or not query.strip():
+        raise ValueError("Search query cannot be empty.")
+
+    if not user_id:
+        raise ValueError("User ID is required.")
+
+    if not isinstance(document_ids, list) or not document_ids:
+        raise ValueError("At least one document ID is required.")
+
+    if any(
+        not isinstance(document_id, str) or not document_id.strip()
+        for document_id in document_ids
+    ):
+        raise ValueError("Every document ID must be a non-empty string.")
+
+    if (
+        not isinstance(top_k_per_document, int)
+        or isinstance(top_k_per_document, bool)
+        or top_k_per_document <= 0
+    ):
+        raise ValueError(
+            "top_k_per_document must be a positive integer."
+        )
+
+    if (
+        not isinstance(total_top_k, int)
+        or isinstance(total_top_k, bool)
+        or total_top_k <= 0
+    ):
+        raise ValueError("total_top_k must be a positive integer.")
+
+    if not isinstance(min_similarity, (int, float)):
+        raise ValueError("min_similarity must be a number.")
+
+    if not 0.0 <= min_similarity <= 1.0:
+        raise ValueError(
+            "min_similarity must be between 0 and 1."
+        )
+
+    # Preserve selection order while removing duplicate document IDs.
+    unique_document_ids = list(dict.fromkeys(document_ids))
+
+    results_by_document = []
+
+    for document_id in unique_document_ids:
+        results = semantic_search(
+            query=query,
+            document_id=document_id,
+            user_id=user_id,
+            top_k=top_k_per_document,
+            min_similarity=min_similarity,
+        )
+
+        # Avoid duplicate references to the same source chunk.
+        unique_results = []
+        seen_chunks = set()
+
+        for result in results:
+            chunk_reference = (
+                result["document_id"],
+                result["chunk_index"],
+            )
+
+            if chunk_reference in seen_chunks:
+                continue
+
+            seen_chunks.add(chunk_reference)
+            unique_results.append(result)
+
+        results_by_document.append(unique_results)
+
+    # Select evidence in rounds so one document cannot occupy
+    # every available result slot.
+    combined_results = []
+    round_index = 0
+
+    while len(combined_results) < total_top_k:
+        added_in_round = False
+
+        for document_results in results_by_document:
+            if round_index < len(document_results):
+                combined_results.append(
+                    document_results[round_index]
+                )
+                added_in_round = True
+
+                if len(combined_results) >= total_top_k:
+                    break
+
+        if not added_in_round:
+            break
+
+        round_index += 1
+
+    combined_results.sort(
+        key=lambda item: item["similarity_score"],
+        reverse=True
+    )
+
+    return combined_results

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
+import DocumentFileIcon from "../../components/documents/DocumentFileIcon";
 import apiClient from "../../services/api/client";
 
 interface DocumentItem {
@@ -153,7 +154,7 @@ function DocumentsPage() {
       title="Documents"
       description="Manage, search and organize your uploaded documents."
     >
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="documents-page mx-auto max-w-7xl space-y-7">
 
         {/* Page heading */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -171,7 +172,7 @@ function DocumentsPage() {
             type="button"
             onClick={() => void loadDocuments()}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 premium-secondary-button disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -182,9 +183,9 @@ function DocumentsPage() {
         </div>
 
         {/* Document statistics */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="premium-panel p-5">
           <div className="flex items-center gap-4">
-            <div className="rounded-xl bg-blue-50 p-3">
+            <div className="premium-icon-tile">
               <Files className="text-blue-600" size={23} />
             </div>
 
@@ -201,7 +202,7 @@ function DocumentsPage() {
         </div>
 
         {/* Search and filters */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="premium-panel p-5">
           <div className="flex flex-col gap-3 lg:flex-row">
 
             <div className="relative flex-1">
@@ -220,16 +221,18 @@ function DocumentsPage() {
                   if (event.key === "Enter") handleSearch();
                 }}
                 placeholder="Search documents by filename..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                className="w-full premium-input py-3 pl-10 pr-4"
               />
             </div>
 
             <button
               type="button"
               onClick={handleSearch}
-              className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-blue-700"
+              aria-label="Search documents"
+              title="Search documents"
+              className="premium-primary-button flex h-[42px] w-[46px] shrink-0 items-center justify-center rounded-xl"
             >
-              Search
+              <Search size={19} />
             </button>
 
             <select
@@ -237,7 +240,7 @@ function DocumentsPage() {
               onChange={(event) =>
                 handleFileTypeChange(event.target.value)
               }
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-400"
+              className="premium-input px-4 py-3"
             >
               <option value="">All file types</option>
               <option value=".pdf">PDF</option>
@@ -250,7 +253,7 @@ function DocumentsPage() {
               onChange={(event) =>
                 handleSortChange(event.target.value)
               }
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-400"
+              className="premium-input px-4 py-3"
             >
               <option value="uploaded_at">Upload date</option>
               <option value="original_filename">Filename</option>
@@ -261,7 +264,7 @@ function DocumentsPage() {
               type="button"
               onClick={handleSortOrderChange}
               title={`Current order: ${sortOrder}`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 transition hover:bg-slate-50"
+              className="premium-secondary-button"
             >
               <ArrowUpDown size={16} />
               {sortOrder === "desc" ? "Descending" : "Ascending"}
@@ -270,7 +273,7 @@ function DocumentsPage() {
         </div>
 
         {/* Document table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="premium-panel overflow-hidden">
 
           <div className="border-b border-slate-100 px-5 py-4">
             <h3 className="font-semibold text-slate-900">
@@ -300,7 +303,7 @@ function DocumentsPage() {
               <button
                 type="button"
                 onClick={() => void loadDocuments()}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                className="premium-primary-button"
               >
                 Try again
               </button>
@@ -322,8 +325,8 @@ function DocumentsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] text-left">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <table className="premium-table w-full min-w-[750px] text-left">
+                <thead className="bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-5 py-4 font-medium">
                       Document
@@ -351,16 +354,11 @@ function DocumentsPage() {
                   {documents.map((document) => (
                     <tr
                       key={document.id}
-                      className="transition hover:bg-slate-50"
+                      className="transition-colors duration-200 hover:bg-blue-50/50"
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="rounded-xl bg-blue-50 p-2.5">
-                            <FileText
-                              size={19}
-                              className="text-blue-600"
-                            />
-                          </div>
+                          <DocumentFileIcon fileName={document.original_filename} fileType={document.file_type} />
 
                           <div>
                             <p className="max-w-[280px] truncate text-sm font-medium text-slate-800">
@@ -379,7 +377,7 @@ function DocumentsPage() {
                       </td>
 
                       <td className="px-5 py-4 text-sm text-slate-600">
-                        {document.total_pages ?? "—"}
+                        {document.total_pages ?? "â€”"}
                       </td>
 
                       <td className="px-5 py-4 text-sm text-slate-600">
@@ -388,7 +386,7 @@ function DocumentsPage() {
 
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex rounded-full px-3 py-1 text-xs font-medium capitalize ${getStatusStyle(
+                          className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${getStatusStyle(
                             document.processing_status
                           )}`}
                         >
@@ -416,7 +414,7 @@ function DocumentsPage() {
                     setCurrentPage((page) => Math.max(1, page - 1))
                   }
                   disabled={currentPage <= 1}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1 premium-secondary-button disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronLeft size={16} />
                   Previous
@@ -430,7 +428,7 @@ function DocumentsPage() {
                     )
                   }
                   disabled={currentPage >= totalPages}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1 premium-secondary-button disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
                   <ChevronRight size={16} />
@@ -445,3 +443,4 @@ function DocumentsPage() {
 }
 
 export default DocumentsPage;
+

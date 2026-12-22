@@ -1,15 +1,16 @@
-
+﻿
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import axios from "axios";
 
 import AppLayout from "../../components/layout/AppLayout";
+import DocumentFileIcon from "../../components/documents/DocumentFileIcon";
 import apiClient from "../../services/api/client";
 
 import {
   FileText,
-  MessageSquare,
-  Search,
+  CheckCircle2,
+  AlertCircle,
   UploadCloud,
   RefreshCw,
   Eye,
@@ -348,6 +349,17 @@ function DashboardPage() {
     }
   };
 
+  const recentProcessed = documents.filter(
+    (document) => document.processing_status === "completed"
+  ).length;
+
+  const recentAttention = documents.filter(
+    (document) =>
+      ["failed", "pending", "processing"].includes(
+        document.processing_status
+      )
+  ).length;
+
   const stats = [
     {
       title: "Total Documents",
@@ -356,16 +368,16 @@ function DashboardPage() {
       icon: FileText,
     },
     {
-      title: "Questions Asked",
-      value: "0",
-      description: "Questions answered by AI",
-      icon: MessageSquare,
+      title: "Recently Processed",
+      value: String(recentProcessed),
+      description: "Completed in the latest 10 documents",
+      icon: CheckCircle2,
     },
     {
-      title: "Searches",
-      value: "0",
-      description: "Semantic searches performed",
-      icon: Search,
+      title: "Needs Attention",
+      value: String(recentAttention),
+      description: "Pending, processing or failed",
+      icon: AlertCircle,
     },
   ];
 
@@ -374,13 +386,13 @@ function DashboardPage() {
       title="Dashboard"
       description="Welcome to your DocuMind AI workspace."
     >
-      <div className="space-y-8">
+      <div className="dashboard-page space-y-7">
 
         {/* Workspace heading */}
-        <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <section className="dashboard-hero flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h3 className="text-2xl font-bold text-slate-900">
-              Your workspace
+              Your knowledge, intelligently organized.
             </h3>
 
             <p className="mt-1 text-sm text-slate-500">
@@ -392,7 +404,7 @@ function DashboardPage() {
             type="button"
             onClick={openFilePicker}
             disabled={uploading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 premium-primary-button inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             <UploadCloud size={18} />
             {uploading ? "Uploading..." : "Upload document"}
@@ -413,8 +425,8 @@ function DashboardPage() {
             role="status"
             className={`rounded-lg border px-4 py-3 text-sm ${
               messageType === "success"
-                ? "border-green-200 bg-green-50 text-green-700"
-                : "border-red-200 bg-red-50 text-red-700"
+                ? "border-green-200 premium-status-completed"
+                : "border-red-200 premium-status-failed"
             }`}
           >
             {message}
@@ -423,20 +435,20 @@ function DashboardPage() {
 
         {/* Dashboard statistics */}
         <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {stats.map((stat) => {
+          {stats.map((stat, index) => {
             const Icon = stat.icon;
 
             return (
               <div
                 key={stat.title}
-                className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+                className={`premium-stat-card dashboard-stat-card dashboard-stat-card-${index + 1}`}
               >
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-slate-500">
                     {stat.title}
                   </p>
 
-                  <div className="rounded-lg bg-blue-50 p-3 text-blue-600">
+                  <div className="premium-icon-tile p-3">
                     <Icon size={21} />
                   </div>
                 </div>
@@ -454,9 +466,9 @@ function DashboardPage() {
         </section>
 
         {/* Document list */}
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <section className="premium-panel dashboard-documents-panel overflow-hidden">
 
-          <div className="flex items-center justify-between border-b border-slate-100 p-6">
+          <div className="dashboard-documents-header flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
             <div>
               <h3 className="font-semibold text-slate-900">
                 Your documents
@@ -510,8 +522,8 @@ function DashboardPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <table className="premium-table w-full text-left text-sm">
+                <thead className="bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-6 py-4 font-semibold">
                       Document
@@ -543,22 +555,18 @@ function DashboardPage() {
                   {documents.map((document) => (
                     <tr
                       key={document.id}
-                      className="transition hover:bg-slate-50"
+                      className="transition-colors duration-150 hover:bg-blue-50/40"
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
-                            <FileText size={19} />
-                          </div>
+                          <DocumentFileIcon fileName={document.original_filename} fileType={document.file_type} size="lg" />
 
                           <div className="max-w-xs">
                             <p className="truncate font-medium text-slate-800">
                               {document.original_filename}
                             </p>
 
-                            <p className="text-xs text-slate-500">
-                              {document.total_chunks} chunks
-                            </p>
+                            
                           </div>
                         </div>
                       </td>
@@ -577,12 +585,12 @@ function DashboardPage() {
 
                       <td className="px-6 py-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                             document.processing_status === "completed"
-                              ? "bg-green-50 text-green-700"
+                              ? "premium-status-completed"
                               : document.processing_status === "failed"
-                                ? "bg-red-50 text-red-700"
-                                : "bg-amber-50 text-amber-700"
+                                ? "premium-status-failed"
+                                : "premium-status-pending"
                           }`}
                         >
                           {document.processing_status}
@@ -599,7 +607,7 @@ function DashboardPage() {
                             disabled={
                               actionLoadingId === document.id ||
                               document.processing_status !== "completed" ||
-                              ![".pdf", ".txt"].includes(
+                              ![".pdf", ".txt", ".docx"].includes(
                                 document.file_type.toLowerCase()
                               )
                             }
@@ -655,3 +663,6 @@ function DashboardPage() {
 }
 
 export default DashboardPage;
+
+
+

@@ -2,7 +2,6 @@
 import { useState } from "react";
 import {
   Search,
-  FileText,
   Loader2,
   AlertCircle,
   Sparkles,
@@ -10,6 +9,7 @@ import {
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
+import DocumentFileIcon from "../../components/documents/DocumentFileIcon";
 import {
   searchDocuments,
   type SearchResult,
@@ -69,12 +69,12 @@ function SemanticSearchPage() {
       title="Semantic Search"
       description="Find relevant information across your documents using AI."
     >
-      <div className="mx-auto max-w-5xl space-y-8">
+      <div className="semantic-search-page mx-auto w-full max-w-5xl space-y-7 sm:space-y-8">
 
         {/* Search introduction */}
         <section>
           <div className="mb-3 flex items-center gap-2">
-            <div className="rounded-lg bg-indigo-100 p-2">
+            <div className="premium-icon-tile rounded-xl p-2.5">
               <Sparkles className="h-5 w-5 text-indigo-600" />
             </div>
 
@@ -96,7 +96,7 @@ function SemanticSearchPage() {
         {/* Search form */}
         <form
           onSubmit={handleSearch}
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="semantic-search-form premium-panel rounded-2xl p-4 shadow-sm sm:p-6"
         >
           <label
             htmlFor="semantic-query"
@@ -106,7 +106,7 @@ function SemanticSearchPage() {
           </label>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="flex flex-1 items-center gap-3 rounded-xl border border-slate-200 px-4 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+            <div className="semantic-search-input flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 transition focus-within:border-indigo-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-100/70">
               <Search className="h-5 w-5 shrink-0 text-slate-400" />
 
               <input
@@ -134,7 +134,7 @@ function SemanticSearchPage() {
             <button
               type="submit"
               disabled={loading}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="premium-primary-button flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -165,7 +165,7 @@ function SemanticSearchPage() {
 
         {/* Loading state */}
         {loading && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-16">
+          <div className="premium-panel flex flex-col items-center justify-center rounded-2xl py-16">
             <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
 
             <p className="mt-4 font-medium text-slate-700">
@@ -200,7 +200,7 @@ function SemanticSearchPage() {
             </div>
 
             {results.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center">
+              <div className="premium-empty-state rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center">
                 <Search className="mx-auto h-9 w-9 text-slate-300" />
 
                 <h4 className="mt-4 font-semibold text-slate-800">
@@ -225,14 +225,12 @@ function SemanticSearchPage() {
                 return (
                   <article
                     key={`${result.document_id}-${result.chunk_index}`}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-200"
+                    className="semantic-search-form premium-panel rounded-2xl p-4 shadow-sm sm:p-6 transition hover:border-indigo-200"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
 
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="rounded-lg bg-indigo-50 p-2.5">
-                          <FileText className="h-5 w-5 text-indigo-600" />
-                        </div>
+                        <DocumentFileIcon fileName={result.document_name} />
 
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-slate-800">
@@ -243,8 +241,7 @@ function SemanticSearchPage() {
                             {result.page_number !== null
                               ? `Page ${result.page_number}`
                               : "Page information unavailable"}
-                            {" · "}
-                            Chunk {result.chunk_index}
+                            
                           </p>
                         </div>
                       </div>
@@ -266,7 +263,7 @@ function SemanticSearchPage() {
                       />
                     </div>
 
-                    <div className="mt-4 rounded-xl bg-slate-50 p-4">
+                    <div className="semantic-result-passage mt-4 rounded-xl bg-slate-50/80 p-4 sm:p-5">
                       <p className="whitespace-pre-wrap text-sm leading-7 text-slate-700">
                         {result.text}
                       </p>
@@ -284,7 +281,7 @@ function SemanticSearchPage() {
 
         {/* Initial empty state */}
         {!loading && !searched && !error && (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <div className="premium-empty-state rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50">
               <Search className="h-7 w-7 text-indigo-500" />
             </div>

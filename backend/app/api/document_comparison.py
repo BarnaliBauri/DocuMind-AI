@@ -64,13 +64,13 @@ async def compare_selected_documents(
     except httpx.HTTPError as error:
         raise HTTPException(
             status_code=503,
-            detail=f"Ollama communication failed: {str(error)}"
+            detail="The AI service is temporarily unavailable. Please try again."
         ) from error
 
     except RuntimeError as error:
         raise HTTPException(
             status_code=503,
-            detail=str(error)
+            detail="Comparison could not be completed. Please try again."
         ) from error
 
     except HTTPException:
@@ -79,5 +79,5 @@ async def compare_selected_documents(
     except Exception as error:
         raise HTTPException(
             status_code=500,
-            detail=f"Comparison failed: {str(error)}"
+            detail="Comparison failed due to an unexpected server error."
         ) from error

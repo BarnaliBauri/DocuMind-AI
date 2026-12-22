@@ -1,4 +1,4 @@
-
+﻿
 from uuid import uuid4
 
 from fastapi import (
@@ -78,6 +78,21 @@ async def generate_summary(
         "status": job["status"],
         "progress": job["progress"],
         "message": "Summarization job started."
+    }
+
+
+@router.get("/jobs")
+async def list_summary_jobs(
+    current_user: dict = Depends(get_current_user)
+):
+    """List summarization jobs belonging to the current user."""
+
+    from app.repositories.summarization_job_repository import (
+        get_summarization_jobs
+    )
+
+    return {
+        "jobs": get_summarization_jobs(current_user["id"])
     }
 
 

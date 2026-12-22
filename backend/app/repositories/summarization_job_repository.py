@@ -1,5 +1,4 @@
-
-from app.db.database import get_connection
+﻿from app.db.database import get_connection
 
 
 def create_summarization_job(
@@ -7,19 +6,13 @@ def create_summarization_job(
     user_id: str,
     document_id: str
 ) -> dict:
-    """
-    Create a new pending summarization job.
-    """
+    """Create a new pending summarization job."""
 
     with get_connection() as connection:
         connection.execute(
             """
             INSERT INTO summarization_jobs (
-                id,
-                user_id,
-                document_id,
-                status,
-                progress
+                id, user_id, document_id, status, progress
             )
             VALUES (?, ?, ?, 'pending', 0)
             """,
@@ -46,15 +39,10 @@ def update_summarization_job(
     summary: str | None = None,
     error: str | None = None
 ) -> bool:
-    """
-    Update a job only when it belongs to the given user.
-    """
+    """Update a job only when it belongs to the given user."""
 
     allowed_statuses = {
-        "pending",
-        "processing",
-        "completed",
-        "failed"
+        "pending", "processing", "completed", "failed"
     }
 
     if status not in allowed_statuses:
@@ -67,22 +55,11 @@ def update_summarization_job(
         cursor = connection.execute(
             """
             UPDATE summarization_jobs
-            SET
-                status = ?,
-                progress = ?,
-                summary = ?,
-                error = ?,
+            SET status = ?, progress = ?, summary = ?, error = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
             """,
-            (
-                status,
-                progress,
-                summary,
-                error,
-                job_id,
-                user_id
-            )
+            (status, progress, summary, error, job_id, user_id)
         )
 
     return cursor.rowcount > 0
@@ -92,9 +69,7 @@ def get_summarization_job(
     job_id: str,
     user_id: str
 ) -> dict | None:
-    """
-    Retrieve a summarization job only for its owner.
-    """
+    """Retrieve a summarization job only for its owner."""
 
     with get_connection() as connection:
         row = connection.execute(
@@ -106,7 +81,25 @@ def get_summarization_job(
             (job_id, user_id)
         ).fetchone()
 
-    if row is None:
-        return None
+    return dict(row) if row is not None else None
 
-    return dict(row)
+
+def get_summarization_jobs(user_id: str) -> list[dict]:
+    """Retrieve summary history belonging to one user."""
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                jobs.*,
+                documents.original_filename AS document_name
+            FROM summarization_jobs AS jobs
+            INNER JOIN documents
+                ON documents.id = jobs.document_id
+            WHERE jobs.user_id = ?
+            ORDER BY jobs.created_at DESC, jobs.id DESC
+            """,
+            (user_id,)
+        ).fetchall()
+
+    return [dict(row) for row in rows]

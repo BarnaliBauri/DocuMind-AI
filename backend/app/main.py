@@ -1,4 +1,4 @@
-﻿
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -15,7 +15,19 @@ from app.api.summarization import router as summarization_router
 from app.api.instant_summarization import router as instant_summarization_router
 from app.api.document_comparison import router as comparison_router
 from app.api.mcq import router as mcq_router
+from app.api.flashcards import router as flashcards_router
+from app.api.research_reports import router as research_reports_router
+from app.api.information_extraction import router as information_extraction_router
+from app.api.collections import router as collections_router
 
+from app.core.config import CORS_ORIGINS
+from app.core.config import CORS_ORIGINS, APP_ENV
+from app.core.config import validate_auth_config, validate_deployment_config
+
+
+# Validate required configuration before the service starts.
+validate_auth_config()
+validate_deployment_config()
 
 
 @asynccontextmanager
@@ -29,19 +41,19 @@ app = FastAPI(
     title="DocuMind AI",
     description="Intelligent Document Analysis and Research Assistant",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs" if APP_ENV != "production" else None,
+    redoc_url="/redoc" if APP_ENV != "production" else None,
+    openapi_url="/openapi.json" if APP_ENV != "production" else None,
 )
 
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
 
@@ -50,7 +62,7 @@ def home():
     return {
         "message": "Welcome to DocuMind AI!",
         "status": "running",
-        "project": "Intelligent Document Intelligence Platform"
+        "project": "Intelligent Document Intelligence Platform",
     }
 
 
@@ -68,4 +80,7 @@ app.include_router(summarization_router)
 app.include_router(instant_summarization_router)
 app.include_router(comparison_router)
 app.include_router(mcq_router)
-
+app.include_router(flashcards_router)
+app.include_router(research_reports_router)
+app.include_router(information_extraction_router)
+app.include_router(collections_router)

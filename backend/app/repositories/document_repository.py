@@ -1,4 +1,4 @@
-
+﻿
 from app.db.database import get_connection
 
 
@@ -134,7 +134,7 @@ def get_all_documents(
 
     # Search documents by original filename
     if search:
-        conditions.append("original_filename LIKE ?")
+        conditions.append("LOWER(original_filename) LIKE LOWER(?)")
         parameters.append(f"%{search.strip()}%")
 
     # Filter documents by file type
@@ -147,7 +147,7 @@ def get_all_documents(
     # Allow only approved sorting columns
     allowed_sort_columns = {
         "uploaded_at": "uploaded_at",
-        "original_filename": "original_filename COLLATE NOCASE",
+        "original_filename": "LOWER(original_filename)",
         "file_size": "file_size"
     }
 
@@ -199,7 +199,7 @@ def count_documents(
     parameters = [user_id]
 
     if search:
-        conditions.append("original_filename LIKE ?")
+        conditions.append("LOWER(original_filename) LIKE LOWER(?)")
         parameters.append(f"%{search.strip()}%")
 
     if file_type:
@@ -209,7 +209,7 @@ def count_documents(
     where_clause = "WHERE " + " AND ".join(conditions)
 
     query = f"""
-        SELECT COUNT(*)
+        SELECT COUNT(*) AS count
         FROM documents
         {where_clause}
     """
@@ -220,7 +220,7 @@ def count_documents(
             parameters
         ).fetchone()
 
-    return result[0]
+    return result["count"]
 
 
 def delete_document_metadata(

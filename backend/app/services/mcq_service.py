@@ -6,8 +6,8 @@ from app.repositories.chunk_repository import get_chunks_by_document
 from app.services.llm_service import generate_response
 
 
-MAX_CHUNKS = 10
-MAX_CHARS_PER_CHUNK = 1000
+MAX_CHUNKS = 5
+MAX_CHARS_PER_CHUNK = 700
 
 ALLOWED_DIFFICULTIES = {"easy", "medium", "hard"}
 OPTION_KEYS = {"A", "B", "C", "D"}
@@ -105,9 +105,7 @@ def _validate_questions(
             value = options[key]
 
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(
-                    f"Question {index} has an empty option."
-                )
+                raise ValueError(f"Question {index} has an empty option.")
 
             normalized_options[key] = value.strip()
 
@@ -117,9 +115,7 @@ def _validate_questions(
             )
 
         if not isinstance(explanation, str) or not explanation.strip():
-            raise ValueError(
-                f"Question {index} has no explanation."
-            )
+            raise ValueError(f"Question {index} has no explanation.")
 
         validated.append({
             "id": index,
@@ -172,8 +168,7 @@ async def generate_mcqs(
 
         if text:
             content_sections.append(
-                f"Page {chunk['page_number']}:\n"
-                f"{text[:MAX_CHARS_PER_CHUNK]}"
+                f"Page {chunk['page_number']}: {text[:MAX_CHARS_PER_CHUNK]}"
             )
 
     if not content_sections:
@@ -181,51 +176,42 @@ async def generate_mcqs(
 
     document_content = "\n\n".join(content_sections)
 
-    prompt = f"""
-You are DocuMind AI, an expert educational assessment creator.
+    prompt = f"""Create exactly {question_count} {difficulty}-level MCQs
+using ONLY the document content below.
 
-Create exactly {question_count} multiple-choice questions using
-ONLY the document content supplied below.
-
-DIFFICULTY: {difficulty}
-
-DOCUMENT: {document["original_filename"]}
-
-CONTENT:
+DOCUMENT CONTENT:
 {document_content}
 
-REQUIREMENTS:
-- Every question must test an important concept from the document.
-- Each question must have exactly four options: A, B, C and D.
-- Only one option may be correct.
-- Provide a clear explanation for the correct answer.
-- Avoid duplicate or nearly identical questions.
-- Do not invent facts outside the supplied content.
-- Make questions appropriate for the requested difficulty.
+RULES:
+- Test important concepts.
+- Give exactly four options: A, B, C, D.
+- Only one answer must be correct.
+- Make incorrect options plausible but clearly wrong.
+- Avoid repeated questions.
+- Keep explanations short and factually accurate.
+- Never invent information.
+- Do not create questions about concepts absent from the content.
 
-Return ONLY valid JSON. Do not include Markdown or commentary.
-
-Use exactly this structure:
+Return ONLY valid JSON in this format:
 {{
   "questions": [
     {{
       "question": "Question text",
       "options": {{
-        "A": "First option",
-        "B": "Second option",
-        "C": "Third option",
-        "D": "Fourth option"
+        "A": "Option A",
+        "B": "Option B",
+        "C": "Option C",
+        "D": "Option D"
       }},
       "correct_answer": "A",
-      "explanation": "Explanation based on the document."
+      "explanation": "Why A is correct."
     }}
   ]
-}}
-"""
+}}"""
 
     response = await generate_response(
         prompt=prompt,
-        num_predict=1200
+        num_predict=max(400, question_count * 180)
     )
 
     if not response or not response.strip():

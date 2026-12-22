@@ -16,11 +16,15 @@ import {
   type User,
 } from "../services/api/authService";
 
+import { setUnauthorizedHandler } from "../services/api/authEvents";
+
+const TOKEN_KEY = "documind_access_token";
+
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (data: LoginRequest) => Promise<void>;
+  login: (data: LoginRequest, rememberMe: boolean) => Promise<void>;
   register: (data: RegisterRequest) => Promise<User>;
   logout: () => void;
 }
@@ -37,10 +41,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore the user's session when the app starts
+  // Restore the user's session when the application starts.
   useEffect(() => {
     const restoreSession = async () => {
-      const token = sessionStorage.getItem("documind_access_token");
+      const token =
+        localStorage.getItem(TOKEN_KEY) ||
+        sessionStorage.getItem(TOKEN_KEY);
 
       if (!token) {
         setIsLoading(false);
@@ -51,7 +57,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         const currentUser = await getCurrentUser();
         setUser(currentUser);
       } catch {
-        sessionStorage.removeItem("documind_access_token");
+        localStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(TOKEN_KEY);
         setUser(null);
       } finally {
         setIsLoading(false);
@@ -61,35 +68,55 @@ export function AuthProvider({ children }: AuthProviderProps) {
     restoreSession();
   }, []);
 
-  // Authenticate an existing user
-  const login = async (data: LoginRequest): Promise<void> => {
+  // Handle expired or invalid authentication sessions.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      setUser(null);
+    });
+
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, []);
+
+  // Authenticate an existing user.
+  const login = async (
+    data: LoginRequest,
+    rememberMe: boolean
+  ): Promise<void> => {
     const response = await loginUser(data);
 
-    sessionStorage.setItem(
-      "documind_access_token",
-      response.access_token
-    );
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+
+    const storage = rememberMe ? localStorage : sessionStorage;
+
+    storage.setItem(TOKEN_KEY, response.access_token);
 
     try {
       const currentUser = await getCurrentUser();
       setUser(currentUser);
     } catch (error) {
-      sessionStorage.removeItem("documind_access_token");
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
       setUser(null);
       throw error;
     }
   };
 
-  // Register a new user
+  // Register a new user.
   const register = async (
     data: RegisterRequest
   ): Promise<User> => {
     return await registerUser(data);
   };
 
-  // Log out the current user
+  // Log out and clear all authentication storage.
   const logout = () => {
-    sessionStorage.removeItem("documind_access_token");
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
 
@@ -109,7 +136,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 }
 
-// Access authentication state from any component
+// Access authentication state from any component.
 export function useAuth() {
   const context = useContext(AuthContext);
 

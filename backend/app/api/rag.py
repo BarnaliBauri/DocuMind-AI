@@ -1,4 +1,4 @@
-
+﻿
 import httpx
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -8,6 +8,17 @@ from app.core.dependencies import get_current_user
 
 from app.services.rag_service import generate_rag_answer
 
+from app.repositories.collection_repository import (
+    get_collection_by_id,
+    get_collection_document_ids
+)
+
+from app.repositories.document_repository import get_all_documents
+
+from app.repositories.conversation_repository import (
+    get_user_conversations
+)
+
 from app.services.conversation_service import (
     start_conversation,
     get_conversation_details,
@@ -15,6 +26,10 @@ from app.services.conversation_service import (
     get_conversation_history
 )
 
+from app.repositories.conversation_repository import (
+    # Keep all your existing imports here
+    delete_conversation,
+)
 
 router = APIRouter(
     prefix="/api/rag",
@@ -47,9 +62,8 @@ class RAGRequest(BaseModel):
         le=1.0
     )
 
-    # None means search all accessible documents.
-    # A list means search only the selected documents.
     document_ids: list[str] | None = None
+    collection_id: str | None = None
 
 
 # --------------------------------------------------
@@ -63,6 +77,7 @@ class RAGSource(BaseModel):
     page_number: int | None
     chunk_index: int
     similarity_score: float
+    text: str
 
 
 class RAGResponse(BaseModel):
@@ -81,6 +96,22 @@ class ConversationResponse(BaseModel):
     updated_at: str
 
 
+class ConversationListItem(BaseModel):
+
+    conversation_id: str
+    created_at: str
+    updated_at: str
+    title: str
+    preview: str
+    message_count: int
+
+
+class ConversationListResponse(BaseModel):
+
+    conversations: list[ConversationListItem]
+    total: int
+
+
 class ConversationMessage(BaseModel):
 
     id: int
@@ -94,6 +125,66 @@ class ConversationHistoryResponse(BaseModel):
 
     conversation_id: str
     messages: list[ConversationMessage]
+
+
+# --------------------------------------------------
+# LIST USER CONVERSATIONS
+# --------------------------------------------------
+
+@router.get(
+    "/conversations",
+    response_model=ConversationListResponse
+)
+async def list_user_conversations(
+    current_user: dict = Depends(get_current_user)
+):
+
+    try:
+
+        conversations = get_user_conversations(
+            user_id=current_user["id"]
+        )
+
+        return ConversationListResponse(
+            conversations=conversations,
+            total=len(conversations)
+        )
+
+    except Exception:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve your conversations."
+        )
+
+
+
+# --------------------------------------------------
+# DELETE USER CONVERSATION
+# --------------------------------------------------
+
+@router.delete("/conversations/{conversation_id}")
+async def remove_user_conversation(
+    conversation_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    deleted = delete_conversation(
+        conversation_id=conversation_id,
+        user_id=current_user["id"]
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found."
+        )
+
+    return {
+        "message": "Conversation deleted successfully.",
+        "conversation_id": conversation_id
+    }
+
+    
 
 
 # --------------------------------------------------
@@ -200,7 +291,60 @@ async def ask_documents(
 
     try:
 
-        # Step 1: Create or retrieve an owned conversation.
+        selected_document_ids = request.document_ids
+
+        if request.collection_id is not None:
+
+            if request.document_ids is not None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Provide either collection_id or document_ids, not both."
+                )
+
+            collection = get_collection_by_id(
+                collection_id=request.collection_id,
+                user_id=user_id
+            )
+
+            if collection is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Collection does not exist."
+                )
+
+            collection_document_ids = get_collection_document_ids(
+                collection_id=request.collection_id,
+                user_id=user_id
+            )
+
+            if not collection_document_ids:
+                raise HTTPException(
+                    status_code=400,
+                    detail="This collection does not contain any documents."
+                )
+
+            user_documents = get_all_documents(user_id=user_id)
+
+            completed_document_ids = {
+                document["id"]
+                for document in user_documents
+                if document["processing_status"] == "completed"
+            }
+
+            selected_document_ids = [
+                document_id
+                for document_id in collection_document_ids
+                if document_id in completed_document_ids
+            ]
+
+            if not selected_document_ids:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "This collection has no fully processed documents. "
+                        "Wait until at least one document finishes processing."
+                    )
+                )
 
         if request.conversation_id is None:
 
@@ -226,14 +370,10 @@ async def ask_documents(
                     detail="Conversation does not exist."
                 )
 
-        # Step 2: Retrieve previous conversation history.
-
         conversation_history = get_conversation_history(
             conversation_id=conversation_id,
             user_id=user_id
         )
-
-        # Step 3: Save the user's question.
 
         add_message(
             conversation_id=conversation_id,
@@ -242,19 +382,14 @@ async def ask_documents(
             content=request.question
         )
 
-        # Step 4: Generate an answer using the requested
-        # documents, restricted to the authenticated user.
-
         result = await generate_rag_answer(
             question=request.question,
             user_id=user_id,
             top_k=request.top_k,
             min_similarity=request.min_similarity,
             conversation_history=conversation_history,
-            document_ids=request.document_ids
+            document_ids=selected_document_ids
         )
-
-        # Step 5: Save the assistant's answer.
 
         add_message(
             conversation_id=conversation_id,
@@ -262,8 +397,6 @@ async def ask_documents(
             role="assistant",
             content=result["answer"]
         )
-
-        # Step 6: Return the response.
 
         return RAGResponse(
             conversation_id=conversation_id,

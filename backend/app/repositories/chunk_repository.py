@@ -69,6 +69,26 @@ def get_chunks_by_document(
     return [dict(row) for row in rows]
 
 
+def get_chunk_by_index(
+    document_id: str,
+    chunk_index: int
+) -> dict | None:
+    """Retrieve one exact chunk belonging to a document."""
+
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT document_id, chunk_index, page_number, text
+            FROM document_chunks
+            WHERE document_id = ? AND chunk_index = ?
+            LIMIT 1
+            """,
+            (document_id, chunk_index)
+        ).fetchone()
+
+    return dict(row) if row is not None else None
+
+
 def count_chunks(document_id: str) -> int:
     """Count the number of chunks stored for a document."""
 
@@ -95,11 +115,6 @@ def replace_document_chunks(
     """
     Atomically replace a document's chunks and embeddings
     and update its metadata.
-
-    The document ID, owner, filename and upload metadata
-    remain unchanged.
-
-    All database changes roll back if any operation fails.
     """
 
     if not document_id.strip():
@@ -181,7 +196,6 @@ def replace_document_chunks(
 
     with get_connection() as connection:
 
-        # Confirm that the document belongs to this user.
         document = connection.execute(
             """
             SELECT id
@@ -196,9 +210,6 @@ def replace_document_chunks(
                 "Document not found or ownership verification failed."
             )
 
-        # Delete old chunks.
-        # Their embeddings are automatically deleted
-        # through the ON DELETE CASCADE relationship.
         connection.execute(
             """
             DELETE FROM document_chunks
@@ -207,7 +218,6 @@ def replace_document_chunks(
             (document_id,)
         )
 
-        # Insert replacement chunks.
         connection.executemany(
             """
             INSERT INTO document_chunks
@@ -225,7 +235,6 @@ def replace_document_chunks(
             ]
         )
 
-        # Insert replacement embeddings.
         connection.executemany(
             """
             INSERT INTO embeddings (
@@ -247,7 +256,6 @@ def replace_document_chunks(
             ]
         )
 
-        # Update metadata without changing document ownership.
         cursor = connection.execute(
             """
             UPDATE documents

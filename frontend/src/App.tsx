@@ -1,4 +1,4 @@
-
+﻿
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 // Public pages
@@ -14,7 +14,13 @@ import ChatPage from "./pages/Chat/ChatPage";
 import SemanticSearchPage from "./pages/Search/SemanticSearchPage";
 import SummarizationPage from "./pages/Summarization/SummarizationPage";
 import DocumentComparisonPage from "./pages/Comparison/DocumentComparisonPage";
+import MCQPage from "./pages/MCQ/MCQPage";
 import SettingsPage from "./pages/Settings/SettingsPage";
+import FlashcardsPage from "./pages/Flashcards/FlashcardsPage";
+import InformationExtractionPage from "./pages/InformationExtraction/InformationExtractionPage";
+import SourceExplorerPage from "./pages/SourceExplorer/SourceExplorerPage";
+import CollectionsPage from "./pages/Collections/CollectionsPage";
+import ExportCenterPage from "./pages/ExportCenter/ExportCenterPage";
 
 // Authentication
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -33,11 +39,20 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/collections" element={<CollectionsPage />} />
           <Route path="/chat" element={<ChatPage />} />
+          <Route path="/source-explorer" element={<SourceExplorerPage />} />
+          <Route path="/export-center" element={<ExportCenterPage />} />
           <Route path="/search" element={<SemanticSearchPage />} />
           <Route path="/summarization" element={<SummarizationPage />} />
           <Route path="/comparison" element={<DocumentComparisonPage />} />
+          <Route path="/mcq" element={<MCQPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/flashcards" element={<FlashcardsPage />} />
+          <Route
+            path="/information-extraction"
+            element={<InformationExtractionPage />}
+          />
         </Route>
       </Routes>
     </BrowserRouter>
@@ -45,3 +60,4 @@ function App() {
 }
 
 export default App;
+

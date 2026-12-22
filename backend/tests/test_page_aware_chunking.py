@@ -1,4 +1,4 @@
-
+﻿
 from pathlib import Path
 
 from app.services.document_service import extract_pages
@@ -6,7 +6,7 @@ from app.services.chunking_service import create_document_chunks
 
 
 PDF_PATH = Path(
-    "storage/documents/33068eea-242a-4d10-8a85-caa7630614f1.pdf"
+    "backend/storage/documents/33068eea-242a-4d10-8a85-caa7630614f1.pdf"
 )
 
 DOCUMENT_ID = "33068eea-242a-4d10-8a85-caa7630614f1"
@@ -48,3 +48,5 @@ def test_page_aware_chunking():
 
 if __name__ == "__main__":
     test_page_aware_chunking()
+
+

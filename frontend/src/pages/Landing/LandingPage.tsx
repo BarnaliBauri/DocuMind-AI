@@ -1,4 +1,4 @@
-
+﻿
 import {
   BrainCircuit,
   FileText,
@@ -78,10 +78,10 @@ const steps = [
 
 function LandingPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="landing-page min-h-screen bg-white text-slate-900">
 
       {/* Navigation */}
-      <header className="sticky top-0 z-50 border-b border-slate-100 bg-white/95 backdrop-blur">
+      <header className="landing-nav sticky top-0 z-50 border-b border-white/70 bg-white/85 backdrop-blur-xl">
         <nav className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 lg:px-8">
 
           <a href="/" className="flex items-center gap-3">
@@ -128,7 +128,7 @@ function LandingPage() {
 
       {/* Hero Section */}
       <main>
-        <section className="relative overflow-hidden bg-gradient-to-b from-blue-50/70 to-white">
+        <section className="landing-hero relative overflow-hidden bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
           <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-blue-100/50 blur-3xl" />
 
           <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 py-24 lg:grid-cols-2 lg:px-8 lg:py-32">
@@ -181,7 +181,7 @@ function LandingPage() {
 
             {/* Product Preview */}
             <div className="relative mx-auto w-full max-w-xl">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl shadow-blue-900/10 sm:p-7">
+              <div className="landing-preview rounded-3xl border border-white/80 bg-white/90 p-5 shadow-2xl shadow-blue-950/10 backdrop-blur-xl sm:p-7">
 
                 <div className="flex items-center justify-between border-b border-slate-100 pb-5">
                   <div className="flex items-center gap-3">
@@ -287,7 +287,7 @@ function LandingPage() {
               return (
                 <div
                   key={feature.title}
-                  className="rounded-2xl border border-slate-200 bg-white p-7 transition hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/5"
+                  className="landing-feature-card rounded-2xl border border-slate-200/80 bg-white p-7 transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/10"
                 >
                   <div className="inline-flex rounded-xl bg-blue-50 p-3 text-blue-600">
                     <Icon size={23} />
@@ -323,7 +323,7 @@ function LandingPage() {
                 const Icon = step.icon;
 
                 return (
-                  <div key={step.number} className="relative rounded-2xl border border-slate-200 bg-white p-8">
+                  <div key={step.number} className="landing-step-card relative rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
                     <div className="flex items-center justify-between">
                       <span className="text-4xl font-extrabold text-blue-100">
                         {step.number}
@@ -349,7 +349,7 @@ function LandingPage() {
 
         {/* Call to Action */}
         <section className="px-6 py-24">
-          <div className="mx-auto max-w-5xl rounded-3xl bg-blue-600 px-8 py-16 text-center text-white shadow-xl shadow-blue-600/20 sm:px-16">
+          <div className="landing-cta mx-auto max-w-5xl rounded-3xl bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-8 py-16 text-center text-white shadow-2xl shadow-blue-900/20 sm:px-16">
             <Sparkles className="mx-auto" size={30} />
             <h2 className="mt-6 text-3xl font-bold sm:text-4xl">
               Ready to work smarter with your documents?
@@ -386,7 +386,7 @@ function LandingPage() {
           </p>
 
           <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} DocuMind AI
+            Â© {new Date().getFullYear()} DocuMind AI
           </p>
         </div>
       </footer>

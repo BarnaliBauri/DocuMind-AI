@@ -1,5 +1,8 @@
 
 import uuid
+from io import BytesIO
+from html import escape
+import tempfile
 from pathlib import Path
 from math import ceil
 
@@ -14,16 +17,21 @@ from fastapi import (
 
 from fastapi.responses import (
     FileResponse,
-    PlainTextResponse
+    PlainTextResponse,
+    Response
 )
 
 from pydantic import BaseModel, Field
+from docx import Document as DocxDocument
 
 from app.core.dependencies import get_current_user
 
 from app.services.document_service import extract_pages
 from app.services.chunking_service import create_document_chunks
 from app.services.document_reprocessing_service import reprocess_document
+from app.services.document_storage_service import (
+    save_document_file, read_document_file, delete_document_file
+)
 
 from app.services.document_embedding_service import (
     generate_and_save_document_embeddings
@@ -32,6 +40,7 @@ from app.services.document_embedding_service import (
 from app.repositories.chunk_repository import (
     save_chunks,
     get_chunks_by_document,
+    get_chunk_by_index,
     count_chunks
 )
 
@@ -69,153 +78,77 @@ async def upload_document(
     current_user: dict = Depends(get_current_user)
 ):
     user_id = current_user["id"]
-
     if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Filename is required."
-        )
-
+        raise HTTPException(status_code=400, detail="Filename is required.")
     file_extension = Path(file.filename).suffix.lower()
-
     if file_extension not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF, DOCX and TXT files are supported."
-        )
-
+        raise HTTPException(status_code=400, detail="Only PDF, DOCX and TXT files are supported.")
     content = await file.read(MAX_FILE_SIZE + 1)
-
     if not content:
-        raise HTTPException(
-            status_code=400,
-            detail="Uploaded file is empty."
-        )
-
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=413,
-            detail="File size must not exceed 10 MB."
-        )
+        raise HTTPException(status_code=413, detail="File size must not exceed 10 MB.")
 
     document_id = str(uuid.uuid4())
-
-    stored_filename = f"{document_id}{file_extension}"
-    file_path = STORAGE_DIR / stored_filename
-
+    filename = f"{document_id}{file_extension}"
+    temp_path = None
+    stored_filename = None
     metadata_saved = False
-
     try:
-        file_path.write_bytes(content)
-
-        pages = extract_pages(str(file_path))
-
-        extracted_text = "\n".join(
-            page["text"] for page in pages
-        )
-
+        with tempfile.NamedTemporaryFile(suffix=file_extension, delete=False) as temp_file:
+            temp_file.write(content)
+            temp_path = Path(temp_file.name)
+        pages = extract_pages(str(temp_path))
+        extracted_text = "\n".join(page["text"] for page in pages)
         if not extracted_text.strip():
-            raise HTTPException(
-                status_code=422,
-                detail="No readable text found in the document."
-            )
-
-        chunks = create_document_chunks(
-            pages=pages,
-            document_id=document_id,
-            chunk_size=1000,
-            chunk_overlap=200
-        )
-
+            raise HTTPException(status_code=422, detail="No readable text found in the document.")
+        chunks = create_document_chunks(pages=pages, document_id=document_id, chunk_size=1000, chunk_overlap=200)
         if not chunks:
-            raise HTTPException(
-                status_code=422,
-                detail="Unable to generate document chunks."
-            )
-
+            raise HTTPException(status_code=422, detail="Unable to generate document chunks.")
+        stored_filename = save_document_file(user_id, filename, content)
         saved_chunks = save_chunks(chunks)
-
         if saved_chunks != len(chunks):
-            raise RuntimeError(
-                "Not all document chunks were saved."
-            )
-
+            raise RuntimeError("Not all document chunks were saved.")
         document_metadata = {
-            "id": document_id,
-            "user_id": user_id,
+            "id": document_id, "user_id": user_id,
             "original_filename": file.filename,
             "stored_filename": stored_filename,
-            "file_type": file_extension,
-            "file_size": len(content),
-            "total_pages": len(pages),
-            "total_chunks": len(chunks),
+            "file_type": file_extension, "file_size": len(content),
+            "total_pages": len(pages), "total_chunks": len(chunks),
             "processing_status": "processing"
         }
-
         save_document(document_metadata)
         metadata_saved = True
-
-        embedding_result = generate_and_save_document_embeddings(
-            document_id
-        )
-
-        updated = update_processing_status(
-            document_id,
-            user_id,
-            "completed"
-        )
-
+        embedding_result = generate_and_save_document_embeddings(document_id)
+        updated = update_processing_status(document_id, user_id, "completed")
         if not updated:
-            raise RuntimeError(
-                "Unable to update document processing status."
-            )
-
+            raise RuntimeError("Unable to update document processing status.")
         return {
             "message": "Document uploaded and processed successfully!",
-            "document_id": document_id,
-            "original_filename": file.filename,
-            "stored_filename": stored_filename,
-            "file_type": file_extension,
-            "file_size": len(content),
-            "total_pages": len(pages),
-            "text_length": len(extracted_text),
-            "total_chunks": len(chunks),
+            "document_id": document_id, "original_filename": file.filename,
+            "stored_filename": stored_filename, "file_type": file_extension,
+            "file_size": len(content), "total_pages": len(pages),
+            "text_length": len(extracted_text), "total_chunks": len(chunks),
             "stored_chunks": saved_chunks,
             "embeddings_saved": embedding_result["embeddings_saved"],
             "embedding_dimensions": embedding_result["dimensions"],
             "embedding_model": embedding_result["model_name"],
             "processing_status": "completed"
         }
-
     except HTTPException:
-        if not metadata_saved:
-            file_path.unlink(missing_ok=True)
+        if not metadata_saved and stored_filename:
+            delete_document_file(stored_filename)
         raise
-
-    except Exception:
-
+    except Exception as exc:
         if metadata_saved:
-            update_processing_status(
-                document_id,
-                user_id,
-                "failed"
-            )
-
-            raise HTTPException(
-                status_code=500,
-                detail=(
-                    "Document was uploaded, but embedding "
-                    "generation or processing failed. "
-                    f"Document ID: {document_id}"
-                )
-            )
-
-        file_path.unlink(missing_ok=True)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Document processing or storage failed."
-        )
+            update_processing_status(document_id, user_id, "failed")
+            raise HTTPException(status_code=500, detail=f"Document was uploaded, but processing failed. Document ID: {document_id}") from exc
+        if stored_filename:
+            delete_document_file(stored_filename)
+        raise HTTPException(status_code=500, detail="Document processing or storage failed.") from exc
+    finally:
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
 
 
 @router.get("/")
@@ -414,34 +347,18 @@ async def download_document(
     document_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    Download only the authenticated user's original document.
-    """
-
-    document = get_document_by_id(
-        document_id,
-        current_user["id"]
-    )
-
+    document = get_document_by_id(document_id, current_user["id"])
     if document is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found."
-        )
-
-    file_path = STORAGE_DIR / document["stored_filename"]
-
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="The original document file was not found."
-        )
-
-    return FileResponse(
-        path=file_path,
-        filename=document["original_filename"],
-        media_type="application/octet-stream"
-    )
+        raise HTTPException(status_code=404, detail="Document not found.")
+    try:
+        content = read_document_file(document["stored_filename"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="The original document file was not found.")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Unable to retrieve the document from storage.") from exc
+    return Response(content=content, media_type="application/octet-stream", headers={
+        "Content-Disposition": f'attachment; filename="{Path(document["original_filename"]).name}"'
+    })
 
 
 @router.get("/{document_id}/preview")
@@ -449,65 +366,119 @@ async def preview_document(
     document_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    Preview only the authenticated user's PDF or TXT document.
-    """
-
-    document = get_document_by_id(
-        document_id,
-        current_user["id"]
-    )
-
+    document = get_document_by_id(document_id, current_user["id"])
     if document is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found."
-        )
-
-    file_path = STORAGE_DIR / document["stored_filename"]
-
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="The original document file was not found."
-        )
+        raise HTTPException(status_code=404, detail="Document not found.")
 
     file_type = document["file_type"].lower()
 
+    if file_type not in (".pdf", ".txt", ".docx"):
+        raise HTTPException(status_code=415, detail="Preview is not supported for this file type.")
+
+    try:
+        content = read_document_file(document["stored_filename"])
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="The original document file was not found.")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Unable to retrieve the document from storage.") from exc
+
+    filename = Path(document["original_filename"]).name
+
     if file_type == ".pdf":
-
-        return FileResponse(
-            path=file_path,
-            filename=document["original_filename"],
+        return Response(
+            content=content,
             media_type="application/pdf",
-            content_disposition_type="inline"
+            headers={"Content-Disposition": f'inline; filename="{filename}"'}
         )
 
-    elif file_type == ".txt":
+    if file_type == ".txt":
+        return PlainTextResponse(content=content.decode("utf-8", errors="replace"))
 
-        try:
-            text = file_path.read_text(
-                encoding="utf-8",
-                errors="replace"
+    # Extract DOCX paragraphs and tables.
+    try:
+        word_document = DocxDocument(BytesIO(content))
+        body_parts = []
+
+        for paragraph in word_document.paragraphs:
+            text = escape(paragraph.text)
+            if not text:
+                continue
+
+            style = paragraph.style.name if paragraph.style else ""
+
+            if style.startswith("Heading"):
+                level = style.replace("Heading", "").strip()
+                level = level if level.isdigit() and 1 <= int(level) <= 6 else "2"
+                body_parts.append(f"<h{level}>{text}</h{level}>")
+            else:
+                body_parts.append(f"<p>{text}</p>")
+
+        for table in word_document.tables:
+            rows = []
+            for row in table.rows:
+                cells = "".join(
+                    f"<td>{escape(cell.text)}</td>" for cell in row.cells
+                )
+                rows.append(f"<tr>{cells}</tr>")
+
+            body_parts.append(
+                '<div class="table-wrap"><table>' +
+                "".join(rows) +
+                "</table></div>"
             )
 
-            return PlainTextResponse(content=text)
+        document_html = "".join(body_parts) or "<p>This document contains no readable text.</p>"
 
-        except OSError:
-            raise HTTPException(
-                status_code=500,
-                detail="Unable to read the document."
-            )
-
-    else:
+    except Exception as exc:
         raise HTTPException(
-            status_code=415,
-            detail=(
-                "Preview is currently supported only "
-                "for PDF and TXT files."
-            )
-        )
+            status_code=422,
+            detail="Unable to read this Word document. The file may be damaged or invalid."
+        ) from exc
 
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{escape(filename)} - Preview</title>
+<style>
+* {{ box-sizing: border-box; }}
+body {{
+    margin: 0;
+    padding: 36px 20px;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-family: Arial, sans-serif;
+    line-height: 1.7;
+}}
+main {{
+    max-width: 900px;
+    margin: auto;
+    padding: 48px 56px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 24px rgba(15, 23, 42, .08);
+    overflow-wrap: anywhere;
+}}
+h1, h2, h3, h4, h5, h6 {{ color: #1e40af; }}
+p {{ margin: 0 0 14px; white-space: pre-wrap; }}
+.table-wrap {{ overflow-x: auto; margin: 24px 0; }}
+table {{ width: 100%; border-collapse: collapse; }}
+td {{ border: 1px solid #cbd5e1; padding: 10px; }}
+@media(max-width:600px) {{
+    body {{ padding: 12px; }}
+    main {{ padding: 24px 18px; }}
+}}
+</style>
+</head>
+<body>
+<main>
+{document_html}
+</main>
+</body>
+</html>"""
+
+    return HTMLResponse(content=html)
 
 @router.get("/{document_id}/chunks")
 async def retrieve_document_chunks(
@@ -552,6 +523,48 @@ async def retrieve_document_chunks(
     }
 
 
+
+@router.get("/{document_id}/chunks/{chunk_index}")
+async def retrieve_document_chunk(
+    document_id: str,
+    chunk_index: int,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Retrieve one exact document passage.
+    Only the authenticated document owner can access it.
+    """
+
+    if chunk_index < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Chunk index cannot be negative."
+        )
+
+    document = get_document_by_id(
+        document_id,
+        current_user["id"]
+    )
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    chunk = get_chunk_by_index(
+        document_id=document_id,
+        chunk_index=chunk_index
+    )
+
+    if chunk is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document passage not found."
+        )
+
+    return chunk
+
 @router.delete("/{document_id}")
 async def delete_document(
     document_id: str,
@@ -586,14 +599,7 @@ async def delete_document(
             detail="Document not found."
         )
 
-    file_path = STORAGE_DIR / document["stored_filename"]
-
-    try:
-        file_path.unlink(missing_ok=True)
-        file_removed = True
-
-    except OSError:
-        file_removed = False
+    file_removed = delete_document_file(document["stored_filename"])
 
     return {
         "message": "Document metadata and chunks deleted successfully.",

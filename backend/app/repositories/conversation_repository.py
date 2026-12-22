@@ -51,6 +51,65 @@ def get_conversation(
     return dict(conversation)
 
 
+def get_user_conversations(user_id: str) -> list[dict]:
+    """List all non-empty conversations belonging to a user."""
+
+    with get_connection() as connection:
+        conversations = connection.execute(
+            """
+            SELECT
+                c.id AS conversation_id,
+                c.created_at,
+                c.updated_at,
+
+                (
+                    SELECT m.content
+                    FROM conversation_messages AS m
+                    WHERE m.conversation_id = c.id
+                      AND m.role = 'user'
+                    ORDER BY m.id ASC
+                    LIMIT 1
+                ) AS title,
+
+                (
+                    SELECT m.content
+                    FROM conversation_messages AS m
+                    WHERE m.conversation_id = c.id
+                    ORDER BY m.id DESC
+                    LIMIT 1
+                ) AS preview,
+
+                (
+                    SELECT COUNT(*)
+                    FROM conversation_messages AS m
+                    WHERE m.conversation_id = c.id
+                ) AS message_count
+
+            FROM conversations AS c
+
+            WHERE c.user_id = ?
+              AND EXISTS (
+                  SELECT 1
+                  FROM conversation_messages AS m
+                  WHERE m.conversation_id = c.id
+              )
+
+            ORDER BY c.updated_at DESC, c.id DESC
+            """,
+            (user_id,)
+        ).fetchall()
+
+    return [
+        {
+            **dict(conversation),
+            "title": (
+                dict(conversation)["title"] or "New conversation"
+            )
+        }
+        for conversation in conversations
+    ]
+
+
 def save_message(
     conversation_id: str,
     user_id: str,
@@ -88,18 +147,12 @@ def save_message(
                 content
             )
             VALUES (?, ?, ?)
+            RETURNING id, conversation_id, role, content, created_at
             """,
             (conversation_id, role, content)
         )
 
-        message = connection.execute(
-            """
-            SELECT id, conversation_id, role, content, created_at
-            FROM conversation_messages
-            WHERE id = ?
-            """,
-            (cursor.lastrowid,)
-        ).fetchone()
+        message = cursor.fetchone()
 
         connection.execute(
             """
@@ -140,3 +193,22 @@ def get_messages_by_conversation(
         ).fetchall()
 
     return [dict(message) for message in messages]
+
+
+
+def delete_conversation(
+    conversation_id: str,
+    user_id: str
+) -> bool:
+    """Delete a conversation belonging to the specified user."""
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            DELETE FROM conversations
+            WHERE id = ? AND user_id = ?
+            """,
+            (conversation_id, user_id)
+        )
+
+    return cursor.rowcount > 0

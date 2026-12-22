@@ -1,4 +1,4 @@
-
+﻿
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
@@ -46,7 +46,8 @@ class TestRAGAPI:
                     "document_name": "PwC_Job_Description.pdf",
                     "page_number": 1,
                     "chunk_index": 0,
-                    "similarity_score": 0.85
+                    "similarity_score": 0.85,
+                    "text": "The job description requires Python and SQL."
                 }
             ],
             "total_sources": 1
@@ -56,6 +57,7 @@ class TestRAGAPI:
             "/api/rag/ask",
             json={"question": "What languages are required?"}
         )
+
 
         assert response.status_code == 200
 
@@ -90,6 +92,7 @@ class TestRAGAPI:
 
         response = client.post("/api/rag/conversations")
 
+
         assert response.status_code == 200
         assert response.json()["conversation_id"]
 
@@ -104,6 +107,7 @@ class TestRAGAPI:
         response = client.get(
             f"/api/rag/conversations/{conversation_id}"
         )
+
 
         assert response.status_code == 200
 
@@ -128,3 +132,6 @@ class TestRAGAPI:
 if __name__ == "__main__":
     import pytest
     raise SystemExit(pytest.main([__file__, "-v"]))
+
+
+
