@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   BrainCircuit,
   MessageSquare,
@@ -51,6 +53,165 @@ interface ChatMessage {
 }
 
 type DocumentScope = "all" | "selected" | "single" | "collection";
+
+// Normalize Markdown punctuation that may have been escaped by the LLM.
+function normalizeMarkdown(content: string): string {
+  return content.replace(
+    /\\([\\`*_{}\[\]()#+\-.!>])/g,
+    "$1"
+  );
+}
+
+// Render AI responses as properly formatted Markdown.
+function AssistantMarkdown({ content }: { content: string }) {
+  const normalizedContent = normalizeMarkdown(content);
+
+  return (
+    <div className="assistant-markdown min-w-0 break-words text-sm leading-7 text-slate-700">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => (
+            <h1 className="mb-3 mt-5 text-xl font-bold tracking-tight text-slate-900 first:mt-0">
+              {children}
+            </h1>
+          ),
+
+          h2: ({ children }) => (
+            <h2 className="mb-2 mt-5 border-b border-slate-200 pb-2 text-lg font-bold text-slate-900 first:mt-0">
+              {children}
+            </h2>
+          ),
+
+          h3: ({ children }) => (
+            <h3 className="mb-2 mt-4 text-base font-bold text-slate-800">
+              {children}
+            </h3>
+          ),
+
+          h4: ({ children }) => (
+            <h4 className="mb-2 mt-3 text-sm font-bold text-slate-800">
+              {children}
+            </h4>
+          ),
+
+          p: ({ children }) => (
+            <p className="mb-3 last:mb-0">
+              {children}
+            </p>
+          ),
+
+          strong: ({ children }) => (
+            <strong className="font-bold text-slate-900">
+              {children}
+            </strong>
+          ),
+
+          em: ({ children }) => (
+            <em className="italic text-slate-700">
+              {children}
+            </em>
+          ),
+
+          ul: ({ children }) => (
+            <ul className="mb-3 ml-5 list-disc space-y-1.5">
+              {children}
+            </ul>
+          ),
+
+          ol: ({ children }) => (
+            <ol className="mb-3 ml-5 list-decimal space-y-1.5">
+              {children}
+            </ol>
+          ),
+
+          li: ({ children }) => (
+            <li className="pl-1">
+              {children}
+            </li>
+          ),
+
+          blockquote: ({ children }) => (
+            <blockquote className="my-3 border-l-4 border-blue-400 bg-blue-50/70 py-2 pl-4 pr-3 text-slate-600">
+              {children}
+            </blockquote>
+          ),
+
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-blue-600 underline decoration-blue-300 underline-offset-2 transition hover:text-blue-800"
+            >
+              {children}
+            </a>
+          ),
+
+          hr: () => (
+            <hr className="my-5 border-slate-200" />
+          ),
+
+          table: ({ children }) => (
+            <div className="my-4 w-full overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-left text-sm">
+                {children}
+              </table>
+            </div>
+          ),
+
+          thead: ({ children }) => (
+            <thead className="bg-slate-100 text-slate-800">
+              {children}
+            </thead>
+          ),
+
+          tbody: ({ children }) => (
+            <tbody className="divide-y divide-slate-100">
+              {children}
+            </tbody>
+          ),
+
+          tr: ({ children }) => (
+            <tr className="transition hover:bg-slate-50">
+              {children}
+            </tr>
+          ),
+
+          th: ({ children }) => (
+            <th className="border-b border-slate-200 px-3 py-2.5 font-semibold">
+              {children}
+            </th>
+          ),
+
+          td: ({ children }) => (
+            <td className="px-3 py-2.5 align-top text-slate-700">
+              {children}
+            </td>
+          ),
+
+          code: ({ className, children }) => (
+            <code
+              className={`rounded-md bg-slate-200/80 px-1.5 py-0.5 font-mono text-[0.85em] text-blue-800 ${
+                className || ""
+              }`}
+            >
+              {children}
+            </code>
+          ),
+
+          pre: ({ children }) => (
+            <pre className="my-4 overflow-x-auto rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm leading-6 text-slate-100">
+              {children}
+            </pre>
+          ),
+        }}
+      >
+        {normalizedContent}
+      </ReactMarkdown>
+    </div>
+  );
+}
 
 function ChatPage() {
   const navigate = useNavigate();
@@ -361,13 +522,13 @@ function ChatPage() {
             "The AI is taking longer than expected. Please try again.";
         } else if (!err.response) {
           errorMessage =
-            "Cannot connect to the backend. Make sure FastAPI is running.";
+            "Cannot connect to the DocuMind AI backend. Please try again shortly.";
         } else if (err.response.status === 401) {
           errorMessage =
             "Your session has expired. Please log in again.";
         } else if (err.response.status === 503) {
           errorMessage =
-            "The local AI service is unavailable. Make sure Ollama is running.";
+            "The AI service is temporarily unavailable. Please try again shortly.";
         }
       }
 
@@ -584,7 +745,7 @@ function ChatPage() {
             <div className="flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span className="text-xs font-medium text-emerald-700">
-                Local AI
+                AI Assistant
               </span>
             </div>
           </div>
@@ -999,13 +1160,17 @@ function ChatPage() {
 
                     <div className="max-w-[88%] min-w-0">
                       <div
-                        className={`rounded-2xl px-4 py-3 text-sm leading-7 whitespace-pre-wrap ${
+                        className={`rounded-2xl px-4 py-3 ${
                           message.role === "user"
-                            ? "bg-blue-600 text-white"
-                            : "border border-slate-200 bg-slate-50 text-slate-800"
+                            ? "whitespace-pre-wrap bg-blue-600 text-sm leading-7 text-white"
+                            : "border border-slate-200 bg-slate-50 px-5 py-4 shadow-sm"
                         }`}
                       >
-                        {message.content}
+                        {message.role === "user" ? (
+                          message.content
+                        ) : (
+                          <AssistantMarkdown content={message.content} />
+                        )}
                       </div>
 
                       {/* Source citations */}
