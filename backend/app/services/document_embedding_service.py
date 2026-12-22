@@ -2,23 +2,23 @@
 from app.repositories.chunk_repository import get_chunks_by_document
 from app.repositories.embedding_repository import (
     save_embeddings,
-    count_embeddings
+    count_embeddings,
+    delete_embeddings_by_document,
 )
 from app.services.embedding_service import (
-    generate_embeddings,
-    MODEL_NAME
+    generate_embeddings_in_batches,
+    MODEL_NAME,
+    EMBEDDING_BATCH_SIZE,
 )
 
 
-def generate_and_save_document_embeddings(
-    document_id: str
-) -> dict:
+def generate_and_save_document_embeddings(document_id: str) -> dict:
     """
-    Generate real embeddings for all chunks of a document
-    and save them in the database.
-    """
+    Generate and save document embeddings in small batches.
 
-    # 1. Retrieve the document's stored chunks.
+    If any batch fails, remove embeddings already saved for this
+    document so that incomplete embedding data is not retained.
+    """
     chunks = get_chunks_by_document(document_id)
 
     if not chunks:
@@ -26,48 +26,82 @@ def generate_and_save_document_embeddings(
             f"No chunks found for document: {document_id}"
         )
 
-    # 2. Prevent accidental duplicate embedding insertion.
     existing_count = count_embeddings(document_id)
 
     if existing_count > 0:
         raise ValueError(
-            f"Embeddings already exist for this document. "
+            "Embeddings already exist for this document. "
             f"Found: {existing_count}"
         )
 
-    # 3. Extract the text from each chunk.
-    texts = [
-        chunk["text"]
-        for chunk in chunks
-    ]
+    total_chunks = len(chunks)
+    embeddings_saved = 0
+    dimensions = None
 
-    # 4. Generate real 384-dimensional vectors.
-    vectors = generate_embeddings(texts)
+    try:
+        for start in range(0, total_chunks, EMBEDDING_BATCH_SIZE):
+            chunk_batch = chunks[
+                start:start + EMBEDDING_BATCH_SIZE
+            ]
 
-    if len(vectors) != len(chunks):
-        raise ValueError(
-            "The number of generated embeddings "
-            "does not match the number of document chunks."
-        )
+            texts = [
+                chunk["text"]
+                for chunk in chunk_batch
+            ]
 
-    # 5. Connect each vector with its original chunk.
-    embedding_records = []
+            vector_batches = generate_embeddings_in_batches(
+                texts,
+                batch_size=EMBEDDING_BATCH_SIZE,
+            )
 
-    for chunk, vector in zip(chunks, vectors):
-        embedding_records.append({
-            "document_id": chunk["document_id"],
-            "chunk_index": chunk["chunk_index"],
-            "embedding": vector,
-            "model_name": MODEL_NAME
-        })
+            for vectors in vector_batches:
+                if len(vectors) != len(chunk_batch):
+                    raise ValueError(
+                        "Generated embedding count does not match "
+                        "the number of chunks in the batch."
+                    )
 
-    # 6. Save all embeddings in the database.
-    saved_count = save_embeddings(embedding_records)
+                if dimensions is None and vectors:
+                    dimensions = len(vectors[0])
+
+                embedding_records = []
+
+                for chunk, vector in zip(chunk_batch, vectors):
+                    embedding_records.append({
+                        "document_id": chunk["document_id"],
+                        "chunk_index": chunk["chunk_index"],
+                        "embedding": vector,
+                        "model_name": MODEL_NAME,
+                    })
+
+                saved_count = save_embeddings(embedding_records)
+
+                if saved_count != len(embedding_records):
+                    raise ValueError(
+                        "Not all embeddings in the batch were saved."
+                    )
+
+                embeddings_saved += saved_count
+
+        if embeddings_saved != total_chunks:
+            raise ValueError(
+                "Total saved embeddings do not match total chunks."
+            )
+
+    except Exception:
+        # Remove any batches saved before the failure.
+        try:
+            delete_embeddings_by_document(document_id)
+        except Exception:
+            # Preserve the original processing error.
+            pass
+
+        raise
 
     return {
         "document_id": document_id,
-        "total_chunks": len(chunks),
-        "embeddings_saved": saved_count,
-        "dimensions": len(vectors[0]),
-        "model_name": MODEL_NAME
+        "total_chunks": total_chunks,
+        "embeddings_saved": embeddings_saved,
+        "dimensions": dimensions,
+        "model_name": MODEL_NAME,
     }
