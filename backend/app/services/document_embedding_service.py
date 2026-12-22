@@ -1,5 +1,8 @@
 
-from app.repositories.chunk_repository import get_chunks_by_document
+from app.repositories.chunk_repository import (
+    get_chunks_by_document,
+    count_chunks,
+)
 from app.repositories.embedding_repository import (
     save_embeddings,
     count_embeddings,
@@ -14,14 +17,17 @@ from app.services.embedding_service import (
 
 def generate_and_save_document_embeddings(document_id: str) -> dict:
     """
-    Generate and save document embeddings in small batches.
+    Generate and save document embeddings incrementally.
 
-    If any batch fails, remove embeddings already saved for this
-    document so that incomplete embedding data is not retained.
+    Retrieves a limited number of chunks at a time, generates
+    their embeddings, and saves them immediately.
+
+    If processing fails, previously saved embeddings are removed.
     """
-    chunks = get_chunks_by_document(document_id)
 
-    if not chunks:
+    total_chunks = count_chunks(document_id)
+
+    if total_chunks == 0:
         raise ValueError(
             f"No chunks found for document: {document_id}"
         )
@@ -34,54 +40,81 @@ def generate_and_save_document_embeddings(document_id: str) -> dict:
             f"Found: {existing_count}"
         )
 
-    total_chunks = len(chunks)
     embeddings_saved = 0
     dimensions = None
 
     try:
-        for start in range(0, total_chunks, EMBEDDING_BATCH_SIZE):
-            chunk_batch = chunks[
-                start:start + EMBEDDING_BATCH_SIZE
-            ]
+        for offset in range(
+            0,
+            total_chunks,
+            EMBEDDING_BATCH_SIZE,
+        ):
+            # Retrieve only one batch of chunks.
+            chunk_batch = get_chunks_by_document(
+                document_id=document_id,
+                limit=EMBEDDING_BATCH_SIZE,
+                offset=offset,
+            )
+
+            if not chunk_batch:
+                raise ValueError(
+                    "Unable to retrieve the expected document chunks."
+                )
 
             texts = [
                 chunk["text"]
                 for chunk in chunk_batch
             ]
 
+            # Generate embeddings for the current batch.
             vector_batches = generate_embeddings_in_batches(
                 texts,
                 batch_size=EMBEDDING_BATCH_SIZE,
             )
 
-            for vectors in vector_batches:
-                if len(vectors) != len(chunk_batch):
-                    raise ValueError(
-                        "Generated embedding count does not match "
-                        "the number of chunks in the batch."
-                    )
+            vectors = next(vector_batches, None)
 
-                if dimensions is None and vectors:
-                    dimensions = len(vectors[0])
+            if vectors is None:
+                raise ValueError(
+                    "No embeddings were generated for the current batch."
+                )
 
-                embedding_records = []
+            if len(vectors) != len(chunk_batch):
+                raise ValueError(
+                    "Generated embedding count does not match "
+                    "the number of chunks."
+                )
 
-                for chunk, vector in zip(chunk_batch, vectors):
-                    embedding_records.append({
-                        "document_id": chunk["document_id"],
-                        "chunk_index": chunk["chunk_index"],
-                        "embedding": vector,
-                        "model_name": MODEL_NAME,
-                    })
+            if dimensions is None:
+                dimensions = len(vectors[0])
 
-                saved_count = save_embeddings(embedding_records)
+            # Prepare records for the current batch only.
+            embedding_records = [
+                {
+                    "document_id": chunk["document_id"],
+                    "chunk_index": chunk["chunk_index"],
+                    "embedding": vector,
+                    "model_name": MODEL_NAME,
+                }
+                for chunk, vector in zip(chunk_batch, vectors)
+            ]
 
-                if saved_count != len(embedding_records):
-                    raise ValueError(
-                        "Not all embeddings in the batch were saved."
-                    )
+            # Save the current batch.
+            saved_count = save_embeddings(embedding_records)
 
-                embeddings_saved += saved_count
+            if saved_count != len(embedding_records):
+                raise ValueError(
+                    "Not all embeddings in the batch were saved."
+                )
+
+            embeddings_saved += saved_count
+
+            # Release references before processing the next batch.
+            del vector_batches
+            del embedding_records
+            del vectors
+            del texts
+            del chunk_batch
 
         if embeddings_saved != total_chunks:
             raise ValueError(
@@ -89,11 +122,10 @@ def generate_and_save_document_embeddings(document_id: str) -> dict:
             )
 
     except Exception:
-        # Remove any batches saved before the failure.
+        # Roll back previously saved batches if processing fails.
         try:
             delete_embeddings_by_document(document_id)
         except Exception:
-            # Preserve the original processing error.
             pass
 
         raise
