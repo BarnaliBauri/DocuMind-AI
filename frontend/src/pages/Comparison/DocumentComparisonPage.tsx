@@ -16,11 +16,14 @@ import axios from "axios";
 import ReactMarkdown from "react-markdown";
 
 import AppLayout from "../../components/layout/AppLayout";
+import FileTypeIcon from "../../components/common/FileTypeIcon";
+
 import {
   exportJSON,
   exportMarkdown,
   exportPDF,
 } from "../../services/export/exportService";
+
 import {
   getAllDocuments,
   type DocumentItem,
@@ -46,16 +49,18 @@ function getErrorMessage(error: unknown): string {
       error.code === "ECONNABORTED" ||
       error.code === "ETIMEDOUT"
     ) {
-      return "The comparison is taking longer than expected. Please try again.";
+      return "The AI comparison is taking longer than expected. Please try again.";
     }
 
     if (!error.response) {
-      return "Cannot reach the backend server. Check that FastAPI is running.";
+      return "Unable to connect to the DocuMind AI backend. Please try again shortly.";
     }
 
-    return `Comparison failed (${status ?? "unknown"}): ${
-      error.message
-    }`;
+    if (status === 502 || status === 503 || status === 504) {
+      return "The AI service is temporarily unavailable. Please try again in a moment.";
+    }
+
+    return `Comparison failed (${status ?? "unknown"}): ${error.message}`;
   }
 
   if (error instanceof Error) {
@@ -173,6 +178,7 @@ function DocumentComparisonPage() {
       description="Compare two documents and discover meaningful differences."
     >
       <div className="premium-workspace mx-auto max-w-7xl space-y-7">
+
         {/* Premium Hero */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 p-7 text-white shadow-xl sm:p-10">
           <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-blue-400/20 blur-3xl" />
@@ -192,9 +198,9 @@ function DocumentComparisonPage() {
             </h2>
 
             <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
-              Select two processed documents and let your local AI model
-              identify similarities, differences, important findings and
-              comparative insights.
+              Select two processed documents and let AI identify
+              similarities, differences, important findings, and
+              meaningful comparative insights.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3 text-xs text-slate-300">
@@ -202,10 +208,12 @@ function DocumentComparisonPage() {
                 <Check size={15} className="text-emerald-400" />
                 Two-document analysis
               </span>
+
               <span className="flex items-center gap-2">
                 <Check size={15} className="text-emerald-400" />
-                Local AI processing
+                AI-powered analysis
               </span>
+
               <span className="flex items-center gap-2">
                 <Check size={15} className="text-emerald-400" />
                 Structured insights
@@ -249,7 +257,10 @@ function DocumentComparisonPage() {
 
           {loadingDocuments ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-16">
-              <LoaderCircle className="animate-spin text-indigo-600" size={30} />
+              <LoaderCircle
+                className="animate-spin text-indigo-600"
+                size={30}
+              />
               <p className="mt-3 text-sm text-slate-500">
                 Loading your documents...
               </p>
@@ -257,9 +268,11 @@ function DocumentComparisonPage() {
           ) : completedDocuments.length < 2 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
               <FileText size={34} className="mx-auto text-slate-400" />
+
               <h4 className="mt-4 font-semibold text-slate-800">
                 Not enough completed documents
               </h4>
+
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
                 You need at least two successfully processed documents.
                 Upload and process more documents before comparing them.
@@ -269,7 +282,8 @@ function DocumentComparisonPage() {
             <div className="grid gap-4 md:grid-cols-2">
               {completedDocuments.map((document, index) => {
                 const selected = selectedIds.includes(document.id);
-                const selectionNumber = selectedIds.indexOf(document.id) + 1;
+                const selectionNumber =
+                  selectedIds.indexOf(document.id) + 1;
 
                 return (
                   <button
@@ -290,11 +304,15 @@ function DocumentComparisonPage() {
                     <div
                       className={`rounded-xl p-3 transition-colors ${
                         selected
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-600 group-hover:bg-indigo-100 group-hover:text-indigo-600"
+                          ? "bg-indigo-100"
+                          : "bg-slate-100 group-hover:bg-indigo-50"
                       }`}
                     >
-                      <FileText size={23} />
+                      <FileTypeIcon
+                        fileType=""
+                        filename={document.original_filename}
+                        size={23}
+                      />
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -304,7 +322,6 @@ function DocumentComparisonPage() {
 
                       <p className="mt-2 text-xs text-slate-500">
                         {document.total_pages} pages
-                        
                       </p>
 
                       <span className="mt-3 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
@@ -329,9 +346,14 @@ function DocumentComparisonPage() {
 
           {selectedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="font-semibold text-slate-700">Selected:</span>
+              <span className="font-semibold text-slate-700">
+                Selected:
+              </span>
+
               {selectedIds.map((id) => {
-                const document = documents.find((item) => item.id === id);
+                const document = documents.find(
+                  (item) => item.id === id
+                );
 
                 return document ? (
                   <span
@@ -370,7 +392,7 @@ function DocumentComparisonPage() {
               type="button"
               onClick={resetComparison}
               disabled={comparing}
-              className="inline-flex items-center justify-center gap-2 premium-secondary-button rounded-xl px-5 py-3.5 text-sm font-medium transition hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-2 premium-secondary-button rounded-xl px-5 py-3.5 text-sm font-medium transition hover:bg-slate-50 disabled:opacity-50"
             >
               <RefreshCw size={16} />
               Reset
@@ -382,7 +404,10 @@ function DocumentComparisonPage() {
         {comparing && (
           <section className="overflow-hidden rounded-2xl border border-indigo-100 bg-white p-8 text-center shadow-sm">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50">
-              <Sparkles size={30} className="animate-pulse text-indigo-600" />
+              <Sparkles
+                size={30}
+                className="animate-pulse text-indigo-600"
+              />
             </div>
 
             <h3 className="mt-5 text-lg font-bold text-slate-900">
@@ -390,19 +415,24 @@ function DocumentComparisonPage() {
             </h3>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-              Representative passages are being analyzed by your local
-              language model. This can take a little while on CPU.
+              Relevant passages from both documents are being analyzed
+              to generate a structured comparison. This may take a
+              little while.
             </p>
 
             <div className="mx-auto mt-6 h-1.5 max-w-sm overflow-hidden rounded-full bg-slate-100">
               <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-indigo-500 to-blue-500" />
             </div>
+
+            <p className="mt-3 text-xs text-slate-400">
+              Please keep this page open while the analysis runs.
+            </p>
           </section>
         )}
 
         {/* Comparison Report */}
         {result && !comparing && (
-          <section className="space-y-5 animate-[fadeInUp_0.5s_ease-out]">
+          <section className="animate-[fadeInUp_0.5s_ease-out] space-y-5">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600">
@@ -414,8 +444,6 @@ function DocumentComparisonPage() {
                   Your comparison report
                 </h3>
               </div>
-
-              
             </div>
 
             {/* Compared Documents */}
@@ -426,14 +454,19 @@ function DocumentComparisonPage() {
                   className="group premium-panel rounded-2xl p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
-                      <FileText size={21} />
+                    <div className="rounded-xl bg-indigo-50 p-3 transition group-hover:bg-indigo-100">
+                      <FileTypeIcon
+                        fileType=""
+                        filename={document.document_name}
+                        size={23}
+                      />
                     </div>
 
                     <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                         Document {index + 1}
                       </p>
+
                       <p className="mt-1 break-words text-sm font-semibold text-slate-800">
                         {document.document_name}
                       </p>
@@ -461,11 +494,13 @@ function DocumentComparisonPage() {
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">
                       AI Research Intelligence
                     </p>
+
                     <h4 className="mt-1 text-xl font-bold sm:text-2xl">
                       Comparative Analysis
                     </h4>
+
                     <p className="mt-1 text-xs text-slate-300">
-                      Generated by your local Ollama model
+                      AI-generated document comparison
                     </p>
                   </div>
                 </div>
@@ -543,6 +578,7 @@ function DocumentComparisonPage() {
               </div>
             </div>
 
+            {/* Export Actions */}
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -589,6 +625,7 @@ function DocumentComparisonPage() {
                 size={18}
                 className="mt-0.5 shrink-0 text-amber-600"
               />
+
               <p className="text-xs leading-6 text-amber-900/80">
                 AI-generated analysis is based on representative passages
                 selected from the two documents. Review the original files
