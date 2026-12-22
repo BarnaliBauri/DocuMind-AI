@@ -1,4 +1,7 @@
 
+import asyncio
+import re
+
 import httpx
 
 from app.core.config import (
@@ -12,15 +15,16 @@ from app.core.config import (
 )
 
 
+MAX_GROQ_RETRIES = 4
+
+
 def _extract_groq_text(result: dict) -> str:
     """Safely extract assistant text from a Groq response."""
 
     choices = result.get("choices") or []
 
     if not choices:
-        raise RuntimeError(
-            "Groq returned no completion choices."
-        )
+        raise RuntimeError("Groq returned no completion choices.")
 
     choice = choices[0]
     message = choice.get("message") or {}
@@ -29,26 +33,82 @@ def _extract_groq_text(result: dict) -> str:
     if isinstance(content, str):
         return content.strip()
 
-    # Support content represented as a list of text blocks.
     if isinstance(content, list):
         text_parts = []
 
         for item in content:
             if isinstance(item, dict):
-                text = item.get("text")
+                value = item.get("text")
 
-                if isinstance(text, str):
-                    text_parts.append(text)
+                if isinstance(value, str):
+                    text_parts.append(value)
 
         return "\n".join(text_parts).strip()
 
-    finish_reason = choice.get("finish_reason")
-
     raise RuntimeError(
         "Groq returned an empty response. "
-        f"Finish reason: {finish_reason}. "
+        f"Finish reason: {choice.get('finish_reason')}. "
         f"Message fields: {list(message.keys())}"
     )
+
+
+def _get_retry_delay(response: httpx.Response, attempt: int) -> float:
+    """Determine how long to wait before retrying a Groq 429."""
+
+    retry_after = response.headers.get("retry-after")
+
+    if retry_after:
+        try:
+            return min(max(float(retry_after), 0.5), 30.0)
+        except ValueError:
+            pass
+
+    try:
+        message = response.json()["error"]["message"]
+
+        match = re.search(
+            r"try again in ([\d.]+)\s*(ms|s)",
+            message,
+            re.IGNORECASE,
+        )
+
+        if match:
+            value = float(match.group(1))
+            unit = match.group(2).lower()
+
+            delay = value / 1000 if unit == "ms" else value
+
+            return min(max(delay, 0.5), 30.0)
+
+    except (ValueError, KeyError, TypeError):
+        pass
+
+    return min(2 ** attempt, 30.0)
+
+
+async def _groq_request(client, url, headers, payload):
+    """Send a Groq request with bounded retries for rate limits."""
+
+    for attempt in range(MAX_GROQ_RETRIES):
+
+        response = await client.post(
+            url,
+            headers=headers,
+            json=payload,
+        )
+
+        if response.status_code != 429:
+            response.raise_for_status()
+            return response
+
+        if attempt == MAX_GROQ_RETRIES - 1:
+            response.raise_for_status()
+
+        delay = _get_retry_delay(response, attempt)
+
+        await asyncio.sleep(delay)
+
+    raise RuntimeError("Groq retry limit exceeded.")
 
 
 async def generate_response(
@@ -61,9 +121,6 @@ async def generate_response(
 
     Production: Groq
     Local development: Ollama
-
-    Keeps the existing function signature compatible
-    with the application's AI services.
     """
 
     if not isinstance(prompt, str) or not prompt.strip():
@@ -105,26 +162,23 @@ async def generate_response(
                     "stream": False,
                 }
 
-                # GPT-OSS returns reasoning separately by default.
-                # Exclude it so the application receives final text.
                 if GROQ_MODEL.lower().startswith("openai/gpt-oss"):
                     payload["include_reasoning"] = False
                     payload["reasoning_effort"] = "low"
 
-                response = await client.post(
-                    f"{GROQ_BASE_URL.rstrip('/')}/chat/completions",
+                response = await _groq_request(
+                    client=client,
+                    url=f"{GROQ_BASE_URL.rstrip('/')}/chat/completions",
                     headers={
                         "Authorization": f"Bearer {GROQ_API_KEY}",
                         "Content-Type": "application/json",
                     },
-                    json=payload,
+                    payload=payload,
                 )
 
-                response.raise_for_status()
-
-                result = response.json()
-
-                generated_text = _extract_groq_text(result)
+                generated_text = _extract_groq_text(
+                    response.json()
+                )
 
             elif LLM_PROVIDER == "ollama":
 
@@ -149,8 +203,9 @@ async def generate_response(
 
                 response.raise_for_status()
 
-                result = response.json()
-                generated_text = result.get("response", "")
+                generated_text = response.json().get(
+                    "response", ""
+                )
 
             else:
                 raise RuntimeError(
