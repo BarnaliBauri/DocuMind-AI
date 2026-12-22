@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
+
 import {
   getAllDocuments,
   type DocumentItem,
@@ -220,7 +222,7 @@ function FlashcardsPage() {
       <div className="premium-workspace mx-auto w-full max-w-6xl space-y-7 pb-8 sm:space-y-8 sm:pb-12">
 
         {/* HERO */}
-        <section className="relative overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 p-8 text-white shadow-2xl shadow-indigo-950/15 md:p-10">
+        <section className="relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 p-8 text-white shadow-2xl shadow-indigo-950/15 sm:rounded-[2rem] md:p-10">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-violet-500/20 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl" />
 
@@ -250,23 +252,31 @@ function FlashcardsPage() {
             </div>
           </div>
 
+          {/* STATISTICS */}
           <div className="relative z-10 mt-9 grid grid-cols-2 gap-3 md:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
               <FileText className="mb-3 text-blue-300" size={20} />
               <p className="text-2xl font-bold">{documents.length}</p>
-              <p className="mt-1 text-xs text-slate-300">Ready documents</p>
+              <p className="mt-1 text-xs text-slate-300">
+                Ready documents
+              </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
               <Layers3 className="mb-3 text-violet-300" size={20} />
               <p className="text-2xl font-bold">{savedSets.length}</p>
-              <p className="mt-1 text-xs text-slate-300">Saved study sets</p>
+              <p className="mt-1 text-xs text-slate-300">
+                Saved study sets
+              </p>
             </div>
 
+            {/* GROQ AI */}
             <div className="col-span-2 rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur md:col-span-1">
               <WandSparkles className="mb-3 text-amber-300" size={20} />
-              <p className="text-2xl font-bold">Local AI</p>
-              <p className="mt-1 text-xs text-slate-300">Powered by Ollama</p>
+              <p className="text-2xl font-bold">Groq AI</p>
+              <p className="mt-1 text-xs text-slate-300">
+                Cloud-powered AI
+              </p>
             </div>
           </div>
         </section>
@@ -289,7 +299,10 @@ function FlashcardsPage() {
         {generating && (
           <section className="premium-panel rounded-3xl border border-indigo-100/80 bg-white p-6 text-center shadow-sm md:p-8">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50">
-              <LoaderCircle className="animate-spin text-indigo-600" size={32} />
+              <LoaderCircle
+                className="animate-spin text-indigo-600"
+                size={32}
+              />
             </div>
 
             <h3 className="text-xl font-bold text-slate-900">
@@ -297,9 +310,9 @@ function FlashcardsPage() {
             </h3>
 
             <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
-              Your local AI model is reading the document and preparing
-              focused questions and answers. This may take a few minutes
-              on a CPU-based system. Please keep this page open.
+              Groq AI is analyzing your document and preparing focused
+              questions and answers. This may take a little while.
+              Please keep this page open.
             </p>
 
             <div className="mx-auto mt-6 h-1.5 max-w-xs overflow-hidden rounded-full bg-indigo-100">
@@ -315,6 +328,7 @@ function FlashcardsPage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
                 <BookOpen size={24} />
               </div>
+
               <div>
                 <h3 className="text-xl font-bold text-slate-900">
                   Create flashcards
@@ -338,7 +352,10 @@ function FlashcardsPage() {
                   </div>
                 ) : documents.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-                    <FileText className="mx-auto mb-3 text-slate-400" size={28} />
+                    <FileText
+                      className="mx-auto mb-3 text-slate-400"
+                      size={28}
+                    />
                     <p className="font-semibold text-slate-700">
                       No processed documents found
                     </p>
@@ -349,7 +366,9 @@ function FlashcardsPage() {
                 ) : (
                   <select
                     value={selectedDocument}
-                    onChange={(event) => setSelectedDocument(event.target.value)}
+                    onChange={(event) =>
+                      setSelectedDocument(event.target.value)
+                    }
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-800 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
                   >
                     {documents.map((document) => (
@@ -590,12 +609,15 @@ function FlashcardsPage() {
                 <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
                   <Check size={28} />
                 </div>
+
                 <h4 className="text-xl font-bold text-emerald-900">
                   You've reached the final card!
                 </h4>
+
                 <p className="mt-2 text-sm text-emerald-700">
                   Review the set again to strengthen your memory.
                 </p>
+
                 <button
                   onClick={handleRestart}
                   className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
@@ -619,9 +641,11 @@ function FlashcardsPage() {
                     YOUR LIBRARY
                   </span>
                 </div>
+
                 <h3 className="mt-2 text-xl font-bold text-slate-900">
                   Saved study sets
                 </h3>
+
                 <p className="mt-1 text-sm text-slate-500">
                   Continue learning from previously generated flashcards.
                 </p>
@@ -630,17 +654,24 @@ function FlashcardsPage() {
 
             {loadingSets || openingSet ? (
               <div className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
-                <LoaderCircle size={20} className="animate-spin text-violet-600" />
-                {openingSet ? "Opening your study set..." : "Loading saved sets..."}
+                <LoaderCircle
+                  size={20}
+                  className="animate-spin text-violet-600"
+                />
+                {openingSet
+                  ? "Opening your study set..."
+                  : "Loading saved sets..."}
               </div>
             ) : savedSets.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                   <Layers3 size={27} />
                 </div>
+
                 <h4 className="font-bold text-slate-800">
                   No saved study sets yet
                 </h4>
+
                 <p className="mt-2 text-sm text-slate-500">
                   Generate your first flashcards and they will appear here.
                 </p>
@@ -661,9 +692,11 @@ function FlashcardsPage() {
                       <h4 className="truncate font-bold text-slate-900">
                         {set.document_name}
                       </h4>
+
                       <p className="mt-1 text-xs capitalize text-slate-500">
                         {set.total_cards} cards · {set.difficulty}
                       </p>
+
                       <p className="mt-2 text-xs text-slate-400">
                         {new Date(set.created_at).toLocaleDateString()}
                       </p>
@@ -685,4 +718,3 @@ function FlashcardsPage() {
 }
 
 export default FlashcardsPage;
-
