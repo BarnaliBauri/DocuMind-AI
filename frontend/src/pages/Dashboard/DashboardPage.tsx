@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import axios from "axios";
@@ -57,6 +56,10 @@ function formatDate(date: string): string {
   }
 
   return parsedDate.toLocaleDateString();
+}
+
+function normalizeFileType(fileType: string): string {
+  return fileType.toLowerCase().trim();
 }
 
 function DashboardPage() {
@@ -183,13 +186,21 @@ function DashboardPage() {
     }
   };
 
-  // Preview PDF and TXT documents.
+  // Preview PDF, DOCX and TXT documents.
   const handlePreview = async (document: DocumentItem) => {
-    // Open a blank tab immediately to reduce popup-blocking issues.
     const previewWindow = window.open("about:blank", "_blank");
+
+    if (!previewWindow) {
+      setMessage(
+        "Your browser blocked the preview window. Allow popups and try again."
+      );
+      setMessageType("error");
+      return;
+    }
 
     try {
       setActionLoadingId(document.id);
+      setMessage("");
 
       const response = await apiClient.get(
         `/api/documents/${document.id}/preview`,
@@ -198,20 +209,15 @@ function DashboardPage() {
 
       const blobUrl = URL.createObjectURL(response.data);
 
-      if (previewWindow) {
-        previewWindow.location.href = blobUrl;
-      } else {
-        URL.revokeObjectURL(blobUrl);
-        setMessage("Your browser blocked the preview window. Allow popups and try again.");
-        setMessageType("error");
-        return;
-      }
+      previewWindow.location.href = blobUrl;
 
       // Keep the URL alive while the document is being viewed.
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(blobUrl);
+      }, 60000);
 
     } catch (error: unknown) {
-      previewWindow?.close();
+      previewWindow.close();
 
       const errorMessage = axios.isAxiosError(error)
         ? error.response?.data?.detail
@@ -256,11 +262,11 @@ function DashboardPage() {
 
   // Rename a document.
   const handleRename = async (document: DocumentItem) => {
-    const extension = document.file_type.toLowerCase();
+    const extension = normalizeFileType(document.file_type);
 
     const currentName = document.original_filename;
 
-    const suggestedName = currentName.endsWith(extension)
+    const suggestedName = currentName.toLowerCase().endsWith(extension)
       ? currentName.slice(0, -extension.length)
       : currentName;
 
@@ -403,7 +409,7 @@ function DashboardPage() {
             type="button"
             onClick={openFilePicker}
             disabled={uploading}
-            className="inline-flex items-center justify-center gap-2 premium-primary-button inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 premium-primary-button px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             <UploadCloud size={18} />
             {uploading ? "Uploading..." : "Upload document"}
@@ -551,119 +557,133 @@ function DashboardPage() {
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-                  {documents.map((document) => (
-                    <tr
-                      key={document.id}
-                      className="transition-colors duration-150 hover:bg-blue-50/40"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div
-  className={`relative flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-xl border ${
-    document.file_type.toLowerCase() === ".pdf"
-      ? "border-red-100 bg-red-50 text-red-600"
-      : document.file_type.toLowerCase() === ".docx"
-        ? "border-blue-100 bg-blue-50 text-blue-600"
-        : "border-emerald-100 bg-emerald-50 text-emerald-600"
-  }`}
-  title={`${document.file_type.replace(".", "").toUpperCase()} document`}
->
-  <FileText size={21} strokeWidth={2} />
-  <span className="mt-0.5 text-[8px] font-extrabold tracking-wide">
-    {document.file_type.replace(".", "").toUpperCase()}
-  </span>
-</div>
+                  {documents.map((document) => {
+                    const fileType = normalizeFileType(document.file_type);
 
-                          <div className="max-w-xs">
-                            <p className="truncate font-medium text-slate-800">
-                              {document.original_filename}
-                            </p>
+                    const isPreviewSupported = [
+                      ".pdf",
+                      ".docx",
+                      ".txt",
+                    ].includes(fileType);
 
-                            
+                    return (
+                      <tr
+                        key={document.id}
+                        className="transition-colors duration-150 hover:bg-blue-50/40"
+                      >
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`relative flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-xl border ${
+                                fileType === ".pdf"
+                                  ? "border-red-100 bg-red-50 text-red-600"
+                                  : fileType === ".docx"
+                                    ? "border-blue-100 bg-blue-50 text-blue-600"
+                                    : "border-emerald-100 bg-emerald-50 text-emerald-600"
+                              }`}
+                              title={`${fileType.replace(".", "").toUpperCase()} document`}
+                            >
+                              <FileText size={21} strokeWidth={2} />
+                              <span className="mt-0.5 text-[8px] font-extrabold tracking-wide">
+                                {fileType.replace(".", "").toUpperCase()}
+                              </span>
+                            </div>
+
+                            <div className="max-w-xs">
+                              <p className="truncate font-medium text-slate-800">
+                                {document.original_filename}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      <td className="px-6 py-4 font-medium text-slate-600">
-                        {document.file_type.replace(".", "").toUpperCase()}
-                      </td>
+                        <td className="px-6 py-4 font-medium text-slate-600">
+                          {fileType.replace(".", "").toUpperCase()}
+                        </td>
 
-                      <td className="px-6 py-4 text-slate-600">
-                        {formatFileSize(document.file_size)}
-                      </td>
+                        <td className="px-6 py-4 text-slate-600">
+                          {formatFileSize(document.file_size)}
+                        </td>
 
-                      <td className="px-6 py-4 text-slate-600">
-                        {formatDate(document.uploaded_at)}
-                      </td>
+                        <td className="px-6 py-4 text-slate-600">
+                          {formatDate(document.uploaded_at)}
+                        </td>
 
-                      <td className="px-6 py-4">
-                        <span
-                          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                            document.processing_status === "completed"
-                              ? "premium-status-completed"
-                              : document.processing_status === "failed"
-                                ? "premium-status-failed"
-                                : "premium-status-pending"
-                          }`}
-                        >
-                          {document.processing_status}
-                        </span>
-                      </td>
-
-                      {/* Document actions */}
-                      <td className="px-6 py-4">
-                        <div className="flex items-center justify-end gap-1">
-
-                          <button
-                            type="button"
-                            onClick={() => void handlePreview(document)}
-                            disabled={
-                              actionLoadingId === document.id ||
-                              document.processing_status !== "completed" ||
-                              ![".pdf", ".txt"].includes(
-                                document.file_type.toLowerCase()
-                              )
-                            }
-                            title="Preview"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-30"
+                        <td className="px-6 py-4">
+                          <span
+                            className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                              document.processing_status === "completed"
+                                ? "premium-status-completed"
+                                : document.processing_status === "failed"
+                                  ? "premium-status-failed"
+                                  : "premium-status-pending"
+                            }`}
                           >
-                            <Eye size={17} />
-                          </button>
+                            {document.processing_status}
+                          </span>
+                        </td>
 
-                          <button
-                            type="button"
-                            onClick={() => void handleDownload(document)}
-                            disabled={actionLoadingId === document.id}
-                            title="Download"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
-                          >
-                            <Download size={17} />
-                          </button>
+                        {/* Document actions */}
+                        <td className="px-6 py-4">
+                          <div className="flex items-center justify-end gap-1">
 
-                          <button
-                            type="button"
-                            onClick={() => void handleRename(document)}
-                            disabled={actionLoadingId === document.id}
-                            title="Rename"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
-                          >
-                            <Pencil size={17} />
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => void handlePreview(document)}
+                              disabled={
+                                actionLoadingId === document.id ||
+                                document.processing_status !== "completed" ||
+                                !isPreviewSupported
+                              }
+                              title={
+                                isPreviewSupported
+                                  ? "Preview document"
+                                  : "Preview not supported"
+                              }
+                              aria-label={`Preview ${document.original_filename}`}
+                              className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <Eye size={17} />
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => void handleDelete(document)}
-                            disabled={actionLoadingId === document.id}
-                            title="Delete"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
-                          >
-                            <Trash2 size={17} />
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDownload(document)}
+                              disabled={actionLoadingId === document.id}
+                              title="Download"
+                              aria-label={`Download ${document.original_filename}`}
+                              className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
+                            >
+                              <Download size={17} />
+                            </button>
 
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            <button
+                              type="button"
+                              onClick={() => void handleRename(document)}
+                              disabled={actionLoadingId === document.id}
+                              title="Rename"
+                              aria-label={`Rename ${document.original_filename}`}
+                              className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
+                            >
+                              <Pencil size={17} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleDelete(document)}
+                              disabled={actionLoadingId === document.id}
+                              title="Delete"
+                              aria-label={`Delete ${document.original_filename}`}
+                              className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+                            >
+                              <Trash2 size={17} />
+                            </button>
+
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -676,5 +696,3 @@ function DashboardPage() {
 }
 
 export default DashboardPage;
-
-
