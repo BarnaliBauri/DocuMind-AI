@@ -1,13 +1,14 @@
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.dependencies import get_current_user
+from app.services.information_extraction_service import extract_information
 
-from app.services.information_extraction_service import (
-    extract_information
-)
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/extraction",
@@ -85,25 +86,48 @@ async def extract_document_information(
 
         return InformationExtractionResponse(**result)
 
+    except HTTPException:
+        raise
+
     except ValueError as error:
+        logger.warning(
+            "Information extraction validation error: %s",
+            error
+        )
+
         raise HTTPException(
             status_code=400,
             detail=str(error)
         ) from error
 
     except TimeoutError as error:
+        logger.exception(
+            "Information extraction timed out. Document ID: %s",
+            request.document_id
+        )
+
         raise HTTPException(
             status_code=504,
             detail="Information extraction timed out. Try again."
         ) from error
 
     except RuntimeError as error:
+        logger.exception(
+            "Information extraction runtime failure. Document ID: %s",
+            request.document_id
+        )
+
         raise HTTPException(
             status_code=503,
             detail="Information extraction is temporarily unavailable. Please try again."
         ) from error
 
     except Exception as error:
+        logger.exception(
+            "Unexpected information extraction failure. Document ID: %s",
+            request.document_id
+        )
+
         raise HTTPException(
             status_code=500,
             detail="Information extraction failed due to an unexpected server error."
