@@ -12,6 +12,45 @@ from app.core.config import (
 )
 
 
+def _extract_groq_text(result: dict) -> str:
+    """Safely extract assistant text from a Groq response."""
+
+    choices = result.get("choices") or []
+
+    if not choices:
+        raise RuntimeError(
+            "Groq returned no completion choices."
+        )
+
+    choice = choices[0]
+    message = choice.get("message") or {}
+    content = message.get("content")
+
+    if isinstance(content, str):
+        return content.strip()
+
+    # Support content represented as a list of text blocks.
+    if isinstance(content, list):
+        text_parts = []
+
+        for item in content:
+            if isinstance(item, dict):
+                text = item.get("text")
+
+                if isinstance(text, str):
+                    text_parts.append(text)
+
+        return "\n".join(text_parts).strip()
+
+    finish_reason = choice.get("finish_reason")
+
+    raise RuntimeError(
+        "Groq returned an empty response. "
+        f"Finish reason: {finish_reason}. "
+        f"Message fields: {list(message.keys())}"
+    )
+
+
 async def generate_response(
     prompt: str,
     num_predict: int = 512,
@@ -63,10 +102,17 @@ async def generate_response(
                     ],
                     "max_completion_tokens": num_predict,
                     "temperature": 0.2,
+                    "stream": False,
                 }
 
+                # GPT-OSS returns reasoning separately by default.
+                # Exclude it so the application receives final text.
+                if GROQ_MODEL.lower().startswith("openai/gpt-oss"):
+                    payload["include_reasoning"] = False
+                    payload["reasoning_effort"] = "low"
+
                 response = await client.post(
-                    f"{GROQ_BASE_URL}/chat/completions",
+                    f"{GROQ_BASE_URL.rstrip('/')}/chat/completions",
                     headers={
                         "Authorization": f"Bearer {GROQ_API_KEY}",
                         "Content-Type": "application/json",
@@ -78,11 +124,7 @@ async def generate_response(
 
                 result = response.json()
 
-                generated_text = (
-                    result.get("choices", [{}])[0]
-                    .get("message", {})
-                    .get("content", "")
-                )
+                generated_text = _extract_groq_text(result)
 
             elif LLM_PROVIDER == "ollama":
 
@@ -101,7 +143,7 @@ async def generate_response(
                 }
 
                 response = await client.post(
-                    f"{OLLAMA_BASE_URL}/api/generate",
+                    f"{OLLAMA_BASE_URL.rstrip('/')}/api/generate",
                     json=payload,
                 )
 
@@ -115,7 +157,10 @@ async def generate_response(
                     f"Unsupported LLM provider: {LLM_PROVIDER}"
                 )
 
-        if not isinstance(generated_text, str) or not generated_text.strip():
+        if (
+            not isinstance(generated_text, str)
+            or not generated_text.strip()
+        ):
             raise RuntimeError(
                 f"{LLM_PROVIDER} returned an empty response."
             )
