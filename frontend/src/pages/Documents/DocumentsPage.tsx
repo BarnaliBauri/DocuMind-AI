@@ -1,4 +1,3 @@
-﻿
 import { useCallback, useEffect, useState } from "react";
 import {
   Search,
@@ -8,6 +7,10 @@ import {
   ChevronRight,
   ArrowUpDown,
   Files,
+  Eye,
+  Download,
+  X,
+  Loader2,
 } from "lucide-react";
 
 import AppLayout from "../../components/layout/AppLayout";
@@ -35,7 +38,6 @@ interface DocumentsResponse {
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
@@ -68,6 +70,11 @@ function DocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [previewLoading, setPreviewLoading] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState("");
+  const [previewDocument, setPreviewDocument] = useState<DocumentItem | null>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+
   const pageSize = 10;
 
   const loadDocuments = useCallback(async () => {
@@ -98,17 +105,105 @@ function DocumentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [
-    currentPage,
-    appliedSearch,
-    fileType,
-    sortBy,
-    sortOrder,
-  ]);
+  }, [currentPage, appliedSearch, fileType, sortBy, sortOrder]);
 
   useEffect(() => {
     void loadDocuments();
   }, [loadDocuments]);
+
+  // Clean up temporary preview URLs.
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  const handlePreview = async (document: DocumentItem) => {
+    try {
+      setPreviewLoading(document.id);
+      setPreviewError("");
+
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl("");
+      }
+
+      setPreviewDocument(null);
+
+      const response = await apiClient.get(
+        `/api/documents/${document.id}/preview`,
+        {
+          responseType: "blob",
+        }
+      );
+
+      const extension = document.file_type.toLowerCase();
+
+      let mimeType = "application/octet-stream";
+
+      if (extension === ".pdf") {
+        mimeType = "application/pdf";
+      } else if (extension === ".docx") {
+        mimeType = "text/html";
+      } else if (extension === ".txt") {
+        mimeType = "text/plain;charset=utf-8";
+      }
+
+      const blob = new Blob([response.data], {
+        type: mimeType,
+      });
+
+      const objectUrl = URL.createObjectURL(blob);
+
+      setPreviewUrl(objectUrl);
+      setPreviewDocument(document);
+    } catch (err) {
+      console.error("Document preview failed:", err);
+      setPreviewError(
+        "Unable to preview this document. Please try again."
+      );
+    } finally {
+      setPreviewLoading(null);
+    }
+  };
+
+  const closePreview = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    setPreviewUrl("");
+    setPreviewDocument(null);
+    setPreviewError("");
+  };
+
+  const handleDownload = async (document: DocumentItem) => {
+    try {
+      const response = await apiClient.get(
+        `/api/documents/${document.id}/download`,
+        {
+          responseType: "blob",
+        }
+      );
+
+      const objectUrl = URL.createObjectURL(response.data);
+      const link = window.document.createElement("a");
+
+      link.href = objectUrl;
+      link.download = document.original_filename;
+
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      console.error("Document download failed:", err);
+      setPreviewError("Unable to download this document.");
+    }
+  };
 
   const handleSearch = () => {
     setCurrentPage(1);
@@ -136,13 +231,10 @@ function DocumentsPage() {
     switch (status.toLowerCase()) {
       case "completed":
         return "bg-emerald-50 text-emerald-700";
-
       case "processing":
         return "bg-amber-50 text-amber-700";
-
       case "failed":
         return "bg-red-50 text-red-700";
-
       default:
         return "bg-slate-100 text-slate-600";
     }
@@ -161,7 +253,6 @@ function DocumentsPage() {
             <h2 className="text-2xl font-semibold text-slate-900">
               Your Documents
             </h2>
-
             <p className="mt-1 text-sm text-slate-500">
               Access and manage all your uploaded files in one place.
             </p>
@@ -181,7 +272,7 @@ function DocumentsPage() {
           </button>
         </div>
 
-        {/* Document statistics */}
+        {/* Statistics */}
         <div className="premium-panel p-5">
           <div className="flex items-center gap-4">
             <div className="premium-icon-tile">
@@ -192,7 +283,6 @@ function DocumentsPage() {
               <p className="text-sm text-slate-500">
                 Total Documents
               </p>
-
               <p className="text-2xl font-semibold text-slate-900">
                 {totalDocuments}
               </p>
@@ -203,7 +293,6 @@ function DocumentsPage() {
         {/* Search and filters */}
         <div className="premium-panel p-5">
           <div className="flex flex-col gap-3 lg:flex-row">
-
             <div className="relative flex-1">
               <Search
                 size={18}
@@ -213,9 +302,7 @@ function DocumentsPage() {
               <input
                 type="text"
                 value={searchInput}
-                onChange={(event) =>
-                  setSearchInput(event.target.value)
-                }
+                onChange={(event) => setSearchInput(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") handleSearch();
                 }}
@@ -236,9 +323,7 @@ function DocumentsPage() {
 
             <select
               value={fileType}
-              onChange={(event) =>
-                handleFileTypeChange(event.target.value)
-              }
+              onChange={(event) => handleFileTypeChange(event.target.value)}
               className="premium-input px-4 py-3"
             >
               <option value="">All file types</option>
@@ -249,9 +334,7 @@ function DocumentsPage() {
 
             <select
               value={sortBy}
-              onChange={(event) =>
-                handleSortChange(event.target.value)
-              }
+              onChange={(event) => handleSortChange(event.target.value)}
               className="premium-input px-4 py-3"
             >
               <option value="uploaded_at">Upload date</option>
@@ -273,12 +356,10 @@ function DocumentsPage() {
 
         {/* Document table */}
         <div className="premium-panel overflow-hidden">
-
           <div className="border-b border-slate-100 px-5 py-4">
             <h3 className="font-semibold text-slate-900">
               All Documents
             </h3>
-
             <p className="mt-1 text-xs text-slate-500">
               {totalDocuments} document(s) found
             </p>
@@ -290,7 +371,6 @@ function DocumentsPage() {
                 size={25}
                 className="animate-spin text-blue-600"
               />
-
               <p className="text-sm text-slate-500">
                 Loading your documents...
               </p>
@@ -298,7 +378,6 @@ function DocumentsPage() {
           ) : error ? (
             <div className="flex flex-col items-center gap-3 px-5 py-16 text-center">
               <p className="text-sm text-red-600">{error}</p>
-
               <button
                 type="button"
                 onClick={() => void loadDocuments()}
@@ -324,81 +403,102 @@ function DocumentsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="premium-table w-full min-w-[750px] text-left">
+              <table className="premium-table w-full min-w-[850px] text-left">
                 <thead className="bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-5 py-4 font-medium">
-                      Document
-                    </th>
-
-                    <th className="px-5 py-4 font-medium">
-                      Size
-                    </th>
-
-                    <th className="px-5 py-4 font-medium">
-                      Pages
-                    </th>
-
-                    <th className="px-5 py-4 font-medium">
-                      Uploaded
-                    </th>
-
-                    <th className="px-5 py-4 font-medium">
-                      Status
-                    </th>
+                    <th className="px-5 py-4 font-medium">Document</th>
+                    <th className="px-5 py-4 font-medium">Size</th>
+                    <th className="px-5 py-4 font-medium">Pages</th>
+                    <th className="px-5 py-4 font-medium">Uploaded</th>
+                    <th className="px-5 py-4 font-medium">Status</th>
+                    <th className="px-5 py-4 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-                  {documents.map((document) => (
-                    <tr
-                      key={document.id}
-                      className="transition-colors duration-200 hover:bg-blue-50/50"
-                    >
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="premium-icon-tile">
-                            <FileText
-                              size={19}
-                              className="text-blue-600"
-                            />
+                  {documents.map((document) => {
+                    const supported = [".pdf", ".docx", ".txt"].includes(
+                      document.file_type.toLowerCase()
+                    );
+
+                    return (
+                      <tr
+                        key={document.id}
+                        className="transition-colors duration-200 hover:bg-blue-50/50"
+                      >
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="premium-icon-tile">
+                              <FileText
+                                size={19}
+                                className="text-blue-600"
+                              />
+                            </div>
+
+                            <div>
+                              <p className="max-w-[280px] truncate text-sm font-medium text-slate-800">
+                                {document.original_filename}
+                              </p>
+                              <p className="mt-1 text-xs uppercase text-slate-400">
+                                {document.file_type.replace(".", "")}
+                              </p>
+                            </div>
                           </div>
+                        </td>
 
-                          <div>
-                            <p className="max-w-[280px] truncate text-sm font-medium text-slate-800">
-                              {document.original_filename}
-                            </p>
+                        <td className="px-5 py-4 text-sm text-slate-600">
+                          {formatFileSize(document.file_size)}
+                        </td>
 
-                            <p className="mt-1 text-xs uppercase text-slate-400">
-                              {document.file_type.replace(".", "")}
-                            </p>
+                        <td className="px-5 py-4 text-sm text-slate-600">
+                          {document.total_pages ?? "—"}
+                        </td>
+
+                        <td className="px-5 py-4 text-sm text-slate-600">
+                          {formatDate(document.uploaded_at)}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span
+                            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${getStatusStyle(
+                              document.processing_status
+                            )}`}
+                          >
+                            {document.processing_status}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handlePreview(document)}
+                              disabled={!supported || previewLoading === document.id}
+                              title="Preview document"
+                              aria-label={`Preview ${document.original_filename}`}
+                              className="rounded-lg border border-blue-100 bg-blue-50 p-2.5 text-blue-600 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {previewLoading === document.id ? (
+                                <Loader2 size={17} className="animate-spin" />
+                              ) : (
+                                <Eye size={17} />
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleDownload(document)}
+                              title="Download document"
+                              aria-label={`Download ${document.original_filename}`}
+                              className="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:bg-slate-100"
+                            >
+                              <Download size={17} />
+                            </button>
                           </div>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-4 text-sm text-slate-600">
-                        {formatFileSize(document.file_size)}
-                      </td>
-
-                      <td className="px-5 py-4 text-sm text-slate-600">
-                        {document.total_pages ?? "â€”"}
-                      </td>
-
-                      <td className="px-5 py-4 text-sm text-slate-600">
-                        {formatDate(document.uploaded_at)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${getStatusStyle(
-                            document.processing_status
-                          )}`}
-                        >
-                          {document.processing_status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -441,10 +541,82 @@ function DocumentsPage() {
             </div>
           )}
         </div>
+
+        {/* Preview error */}
+        {previewError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {previewError}
+            <button
+              type="button"
+              onClick={() => setPreviewError("")}
+              className="ml-3 font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Preview modal */}
+        {previewDocument && previewUrl && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6"
+            onClick={closePreview}
+          >
+            <div
+              className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-slate-900 sm:text-base">
+                    {previewDocument.original_filename}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Document preview
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closePreview}
+                  aria-label="Close preview"
+                  className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 bg-slate-100">
+                {previewDocument.file_type.toLowerCase() === ".pdf" ? (
+                  <iframe
+                    src={previewUrl}
+                    title="PDF preview"
+                    className="h-full w-full border-0"
+                  />
+                ) : previewDocument.file_type.toLowerCase() === ".docx" ? (
+                  <iframe
+                    src={previewUrl}
+                    title="DOCX preview"
+                    sandbox=""
+                    className="h-full w-full border-0 bg-white"
+                  />
+                ) : (
+                  <iframe
+                    src={previewUrl}
+                    title="TXT preview"
+                    className="h-full w-full border-0 bg-white"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   );
 }
 
 export default DocumentsPage;
-
