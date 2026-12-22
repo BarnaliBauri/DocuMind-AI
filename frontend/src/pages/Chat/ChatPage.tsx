@@ -21,6 +21,7 @@ import {
 import axios from "axios";
 
 import AppLayout from "../../components/layout/AppLayout";
+import FileTypeIcon from "../../components/common/FileTypeIcon";
 
 import {
   askQuestion,
@@ -42,7 +43,6 @@ import {
   type Collection,
 } from "../../services/api/collectionService";
 
-
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -51,7 +51,6 @@ interface ChatMessage {
 }
 
 type DocumentScope = "all" | "selected" | "single" | "collection";
-
 
 function ChatPage() {
   const navigate = useNavigate();
@@ -91,7 +90,6 @@ function ChatPage() {
   const [collectionsError, setCollectionsError] = useState("");
   const [selectedCollectionId, setSelectedCollectionId] = useState("");
 
-
   // Load the authenticated user's conversation list.
   const loadConversations = useCallback(async () => {
     try {
@@ -109,7 +107,6 @@ function ChatPage() {
     void loadConversations();
   }, [loadConversations]);
 
-
   // Load the authenticated user's documents.
   const loadDocuments = useCallback(async () => {
     try {
@@ -120,11 +117,11 @@ function ChatPage() {
 
       setDocuments(result);
 
-      // Keep only selections that still exist and are completed.
       const completedIds = new Set(
         result
-          .filter((document) =>
-            document.processing_status.toLowerCase() === "completed"
+          .filter(
+            (document) =>
+              document.processing_status.toLowerCase() === "completed"
           )
           .map((document) => document.id)
       );
@@ -136,7 +133,6 @@ function ChatPage() {
       setSingleDocumentId((previous) =>
         completedIds.has(previous) ? previous : ""
       );
-
     } catch (err) {
       console.error("Failed to load chat documents:", err);
       setDocumentsError(
@@ -147,11 +143,9 @@ function ChatPage() {
     }
   }, []);
 
-
   useEffect(() => {
     void loadDocuments();
   }, [loadDocuments]);
-
 
   const loadCollections = useCallback(async () => {
     try {
@@ -168,26 +162,23 @@ function ChatPage() {
       );
     } catch (err) {
       console.error("Failed to load collections:", err);
-      setCollectionsError("Unable to load your collections. Please try again.");
+      setCollectionsError(
+        "Unable to load your collections. Please try again."
+      );
     } finally {
       setCollectionsLoading(false);
     }
   }, []);
 
-
   useEffect(() => {
     void loadCollections();
   }, [loadCollections]);
 
-
-  // Only completed documents can be used for AI retrieval.
   const completedDocuments = documents.filter(
     (document) =>
       document.processing_status.toLowerCase() === "completed"
   );
 
-
-  // Start a blank chat without deleting previous conversations.
   const handleNewChat = () => {
     if (loading || historyLoading) return;
 
@@ -199,8 +190,6 @@ function ChatPage() {
     setHistoryError("");
   };
 
-
-  // Restore a previously saved conversation.
   const handleSelectConversation = async (id: string) => {
     if (loading || historyLoading || id === conversationId) return;
 
@@ -225,15 +214,14 @@ function ChatPage() {
       setQuestion("");
     } catch (err) {
       console.error("Failed to restore conversation:", err);
-      setHistoryError("Unable to open this conversation. Please try again.");
+      setHistoryError(
+        "Unable to open this conversation. Please try again."
+      );
     } finally {
       setHistoryLoading(false);
     }
   };
 
-
-
-  // Permanently delete a conversation owned by the current user.
   const handleDeleteConversation = async (id: string) => {
     if (loading || historyLoading || deletingConversationId !== null) {
       return;
@@ -257,7 +245,6 @@ function ChatPage() {
         )
       );
 
-      // Reset the chat if the deleted conversation was active.
       if (conversationId === id) {
         setMessages([]);
         setQuestion("");
@@ -274,6 +261,7 @@ function ChatPage() {
       setDeletingConversationId(null);
     }
   };
+
   const toggleDocumentSelection = (documentId: string) => {
     setSelectedDocumentIds((previous) =>
       previous.includes(documentId)
@@ -281,7 +269,6 @@ function ChatPage() {
         : [...previous, documentId]
     );
   };
-
 
   const handleSend = async (retryQuestion?: string) => {
     const trimmedQuestion = (retryQuestion ?? question).trim();
@@ -296,10 +283,7 @@ function ChatPage() {
       return;
     }
 
-    if (
-      documentScope === "single" &&
-      !singleDocumentId
-    ) {
+    if (documentScope === "single" && !singleDocumentId) {
       setError("Please select a document before asking your question.");
       return;
     }
@@ -359,10 +343,8 @@ function ChatPage() {
 
       setMessages((previous) => [...previous, assistantMessage]);
 
-           // Refresh conversation history independently.
-      // A sidebar refresh failure must not invalidate a successful AI response.
+      // Refresh conversation history independently.
       void loadConversations();
-
     } catch (err) {
       console.error("AI Chat request failed:", err);
 
@@ -392,20 +374,15 @@ function ChatPage() {
       setError(errorMessage);
       setFailedQuestion(trimmedQuestion);
 
-      // The user message may already have been saved by the backend.
-      // Refresh the sidebar so it does not disappear after an AI error.
       void loadConversations();
-
     } finally {
       setLoading(false);
     }
   };
 
-
   const handleSuggestion = (suggestion: string) => {
     setQuestion(suggestion);
   };
-
 
   return (
     <AppLayout
@@ -417,7 +394,6 @@ function ChatPage() {
         {/* Conversation sidebar */}
         {sidebarOpen && (
           <aside className="chat-history-sidebar hidden w-72 shrink-0 flex-col border-r border-slate-200/80 bg-slate-50/80 sm:flex">
-
             <div className="border-b border-slate-200/80 p-4">
               <button
                 type="button"
@@ -576,7 +552,6 @@ function ChatPage() {
           </aside>
         )}
 
-
         {/* Main chat area */}
         <div className="flex min-w-0 flex-1 flex-col">
 
@@ -614,15 +589,15 @@ function ChatPage() {
             </div>
           </div>
 
-
           {/* Document scope selector */}
           <div className="chat-scope-panel border-b border-slate-200/80 bg-slate-50/70 px-4 py-3 sm:px-5">
             <div className="mx-auto max-w-4xl space-y-2.5">
-
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => setScopeExpanded((previous) => !previous)}
+                  onClick={() =>
+                    setScopeExpanded((previous) => !previous)
+                  }
                   aria-expanded={scopeExpanded}
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 text-left"
                 >
@@ -640,7 +615,8 @@ function ChatPage() {
                                 (document) => document.id === singleDocumentId
                               )?.original_filename || "Choose one document"
                             : collections.find(
-                                (collection) => collection.id === selectedCollectionId
+                                (collection) =>
+                                  collection.id === selectedCollectionId
                               )?.name || "Choose a collection"}
                     </p>
                   </div>
@@ -665,298 +641,293 @@ function ChatPage() {
                 </button>
               </div>
 
-
               {scopeExpanded && (
                 <>
-              {/* Scope options */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setDocumentScope("all");
-                    setError("");
-                  }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
-                    documentScope === "all"
-                      ? "border-blue-300 bg-blue-50 text-blue-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  } disabled:opacity-50`}
-                >
-                  <FilesIcon />
-                  All Documents
-                  {documentScope === "all" && <Check size={15} />}
-                </button>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setDocumentScope("all");
+                        setError("");
+                      }}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+                        documentScope === "all"
+                          ? "border-blue-300 bg-blue-50 text-blue-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      } disabled:opacity-50`}
+                    >
+                      <FilesIcon />
+                      All Documents
+                      {documentScope === "all" && <Check size={15} />}
+                    </button>
 
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setDocumentScope("selected");
-                    setError("");
-                  }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
-                    documentScope === "selected"
-                      ? "border-blue-300 bg-blue-50 text-blue-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  } disabled:opacity-50`}
-                >
-                  <Check size={15} />
-                  Selected Documents
-                  {documentScope === "selected" && <Check size={15} />}
-                </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setDocumentScope("selected");
+                        setError("");
+                      }}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+                        documentScope === "selected"
+                          ? "border-blue-300 bg-blue-50 text-blue-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      } disabled:opacity-50`}
+                    >
+                      <Check size={15} />
+                      Selected Documents
+                      {documentScope === "selected" && <Check size={15} />}
+                    </button>
 
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setDocumentScope("single");
-                    setError("");
-                  }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
-                    documentScope === "single"
-                      ? "border-blue-300 bg-blue-50 text-blue-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  } disabled:opacity-50`}
-                >
-                  <FileText size={15} />
-                  Single Document
-                  {documentScope === "single" && <Check size={15} />}
-                </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setDocumentScope("single");
+                        setError("");
+                      }}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+                        documentScope === "single"
+                          ? "border-blue-300 bg-blue-50 text-blue-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      } disabled:opacity-50`}
+                    >
+                      <FileText size={15} />
+                      Single Document
+                      {documentScope === "single" && <Check size={15} />}
+                    </button>
 
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setDocumentScope("collection");
-                    setError("");
-                  }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
-                    documentScope === "collection"
-                      ? "border-blue-300 bg-blue-50 text-blue-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  } disabled:opacity-50`}
-                >
-                  <FolderKanban size={15} />
-                  Collection
-                  {documentScope === "collection" && <Check size={15} />}
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setDocumentScope("collection");
+                        setError("");
+                      }}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+                        documentScope === "collection"
+                          ? "border-blue-300 bg-blue-50 text-blue-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      } disabled:opacity-50`}
+                    >
+                      <FolderKanban size={15} />
+                      Collection
+                      {documentScope === "collection" && <Check size={15} />}
+                    </button>
+                  </div>
 
-
-              {/* Document loading/error states */}
-              {documentsLoading ? (
-                <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
-                  <LoaderCircle size={14} className="animate-spin" />
-                  Loading your documents...
-                </div>
-              ) : documentsError ? (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-red-600">
-                  <AlertCircle size={14} />
-                  {documentsError}
-                  <button
-                    type="button"
-                    onClick={() => void loadDocuments()}
-                    className="font-semibold text-blue-600 hover:underline"
-                  >
-                    Try again
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {documentScope === "all" && (
-                    <p className="text-xs text-slate-500">
-                      The AI will search all your accessible completed documents
-                      ({completedDocuments.length} available).
-                    </p>
-                  )}
-
-
-                  {/* Multiple document selection */}
-                  {documentScope === "selected" && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-xs font-semibold text-slate-700">
-                          Choose documents
-                        </p>
-                        <span className="text-xs text-slate-500">
-                          {selectedDocumentIds.length} selected
-                        </span>
-                      </div>
-
-                      {completedDocuments.length === 0 ? (
-                        <p className="py-2 text-xs text-slate-500">
-                          No completed documents available yet.
-                        </p>
-                      ) : (
-                        <div className="max-h-32 space-y-1 overflow-y-auto">
-                          {completedDocuments.map((document) => (
-                            <label
-                              key={document.id}
-                              className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedDocumentIds.includes(document.id)}
-                                disabled={loading}
-                                onChange={() =>
-                                  toggleDocumentSelection(document.id)
-                                }
-                                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                              />
-
-                              <FileText
-                                size={15}
-                                className="shrink-0 text-blue-500"
-                              />
-
-                              <span className="min-w-0 flex-1 truncate">
-                                {document.original_filename}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      )}
+                  {documentsLoading ? (
+                    <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+                      <LoaderCircle size={14} className="animate-spin" />
+                      Loading your documents...
                     </div>
-                  )}
-
-
-                  {/* Single document selection */}
-                  {documentScope === "single" && (
-                    <div className="space-y-2">
-                      <label
-                        htmlFor="single-document"
-                        className="block text-xs font-medium text-slate-600"
+                  ) : documentsError ? (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-red-600">
+                      <AlertCircle size={14} />
+                      {documentsError}
+                      <button
+                        type="button"
+                        onClick={() => void loadDocuments()}
+                        className="font-semibold text-blue-600 hover:underline"
                       >
-                        Choose one document
-                      </label>
-
-                      <select
-                        id="single-document"
-                        value={singleDocumentId}
-                        disabled={loading || completedDocuments.length === 0}
-                        onChange={(event) =>
-                          setSingleDocumentId(event.target.value)
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
-                      >
-                        <option value="">Select a document...</option>
-
-                        {completedDocuments.map((document) => (
-                          <option key={document.id} value={document.id}>
-                            {document.original_filename}
-                          </option>
-                        ))}
-                      </select>
-
-                      {completedDocuments.length === 0 && (
+                        Try again
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {documentScope === "all" && (
                         <p className="text-xs text-slate-500">
-                          No completed documents available yet.
+                          The AI will search all your accessible completed documents
+                          ({completedDocuments.length} available).
                         </p>
                       )}
-                    </div>
-                  )}
 
+                      {/* Multiple document selection */}
+                      {documentScope === "selected" && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-3">
+                          <div className="mb-2 flex items-center justify-between">
+                            <p className="text-xs font-semibold text-slate-700">
+                              Choose documents
+                            </p>
+                            <span className="text-xs text-slate-500">
+                              {selectedDocumentIds.length} selected
+                            </span>
+                          </div>
 
-                  {/* Collection selection */}
-                  {documentScope === "collection" && (
-                    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-                      <div className="flex items-center justify-between">
-                        <label
-                          htmlFor="chat-collection"
-                          className="text-xs font-semibold text-slate-700"
-                        >
-                          Choose a collection
-                        </label>
+                          {completedDocuments.length === 0 ? (
+                            <p className="py-2 text-xs text-slate-500">
+                              No completed documents available yet.
+                            </p>
+                          ) : (
+                            <div className="max-h-32 space-y-1 overflow-y-auto">
+                              {completedDocuments.map((document) => (
+                                <label
+                                  key={document.id}
+                                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedDocumentIds.includes(document.id)}
+                                    disabled={loading}
+                                    onChange={() =>
+                                      toggleDocumentSelection(document.id)
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                  />
 
-                        <button
-                          type="button"
-                          onClick={() => void loadCollections()}
-                          disabled={collectionsLoading || loading}
-                          className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-50"
-                        >
-                          Refresh collections
-                        </button>
-                      </div>
+                                  <FileTypeIcon
+                                    fileType={document.file_type}
+                                    filename={document.original_filename}
+                                    size={15}
+                                    className="!h-8 !w-7 !rounded-lg"
+                                  />
 
-                      {collectionsLoading ? (
-                        <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
-                          <LoaderCircle size={14} className="animate-spin" />
-                          Loading collections...
+                                  <span className="min-w-0 flex-1 truncate">
+                                    {document.original_filename}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      ) : collectionsError ? (
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-red-600">
-                          <AlertCircle size={14} />
-                          {collectionsError}
-                          <button
-                            type="button"
-                            onClick={() => void loadCollections()}
-                            className="font-semibold text-blue-600 hover:underline"
+                      )}
+
+                      {/* Single document selection */}
+                      {documentScope === "single" && (
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="single-document"
+                            className="block text-xs font-medium text-slate-600"
                           >
-                            Try again
-                          </button>
-                        </div>
-                      ) : collections.length === 0 ? (
-                        <p className="py-2 text-xs text-slate-500">
-                          You haven't created any collections yet. Create one from the Collections page first.
-                        </p>
-                      ) : (
-                        <>
+                            Choose one document
+                          </label>
+
                           <select
-                            id="chat-collection"
-                            value={selectedCollectionId}
-                            disabled={loading}
+                            id="single-document"
+                            value={singleDocumentId}
+                            disabled={loading || completedDocuments.length === 0}
                             onChange={(event) =>
-                              setSelectedCollectionId(event.target.value)
+                              setSingleDocumentId(event.target.value)
                             }
                             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
                           >
-                            <option value="">Select a collection...</option>
-                            {collections.map((collection) => (
-                              <option
-                                key={collection.id}
-                                value={collection.id}
-                                disabled={collection.document_count === 0}
-                              >
-                                {collection.name} ({collection.document_count} documents)
+                            <option value="">Select a document...</option>
+
+                            {completedDocuments.map((document) => (
+                              <option key={document.id} value={document.id}>
+                                {document.original_filename}
                               </option>
                             ))}
                           </select>
 
-                          {selectedCollectionId && (
+                          {completedDocuments.length === 0 && (
                             <p className="text-xs text-slate-500">
-                              {collections.find(
-                                (collection) =>
-                                  collection.id === selectedCollectionId
-                              )?.description || "The AI will search documents in this collection."}
+                              No completed documents available yet.
                             </p>
                           )}
-
-                          {collections.every(
-                            (collection) => collection.document_count === 0
-                          ) && (
-                            <p className="text-xs text-amber-700">
-                              Add documents to a collection before starting a collection chat.
-                            </p>
-                          )}
-                        </>
+                        </div>
                       )}
-                    </div>
-                  )}
 
-                  {documents.length > completedDocuments.length && (
-                    <p className="text-xs text-amber-700">
-                      {documents.length - completedDocuments.length} document(s)
-                      are still processing or have failed and cannot be selected.
-                    </p>
+                      {/* Collection selection */}
+                      {documentScope === "collection" && (
+                        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                          <div className="flex items-center justify-between">
+                            <label
+                              htmlFor="chat-collection"
+                              className="text-xs font-semibold text-slate-700"
+                            >
+                              Choose a collection
+                            </label>
+
+                            <button
+                              type="button"
+                              onClick={() => void loadCollections()}
+                              disabled={collectionsLoading || loading}
+                              className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-50"
+                            >
+                              Refresh collections
+                            </button>
+                          </div>
+
+                          {collectionsLoading ? (
+                            <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+                              <LoaderCircle size={14} className="animate-spin" />
+                              Loading collections...
+                            </div>
+                          ) : collectionsError ? (
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-red-600">
+                              <AlertCircle size={14} />
+                              {collectionsError}
+                              <button
+                                type="button"
+                                onClick={() => void loadCollections()}
+                                className="font-semibold text-blue-600 hover:underline"
+                              >
+                                Try again
+                              </button>
+                            </div>
+                          ) : collections.length === 0 ? (
+                            <p className="py-2 text-xs text-slate-500">
+                              You haven't created any collections yet. Create one from the Collections page first.
+                            </p>
+                          ) : (
+                            <>
+                              <select
+                                id="chat-collection"
+                                value={selectedCollectionId}
+                                disabled={loading}
+                                onChange={(event) =>
+                                  setSelectedCollectionId(event.target.value)
+                                }
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
+                              >
+                                <option value="">Select a collection...</option>
+                                {collections.map((collection) => (
+                                  <option
+                                    key={collection.id}
+                                    value={collection.id}
+                                    disabled={collection.document_count === 0}
+                                  >
+                                    {collection.name} ({collection.document_count} documents)
+                                  </option>
+                                ))}
+                              </select>
+
+                              {selectedCollectionId && (
+                                <p className="text-xs text-slate-500">
+                                  {collections.find(
+                                    (collection) =>
+                                      collection.id === selectedCollectionId
+                                  )?.description ||
+                                    "The AI will search documents in this collection."}
+                                </p>
+                              )}
+
+                              {collections.every(
+                                (collection) => collection.document_count === 0
+                              ) && (
+                                <p className="text-xs text-amber-700">
+                                  Add documents to a collection before starting a collection chat.
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {documents.length > completedDocuments.length && (
+                        <p className="text-xs text-amber-700">
+                          {documents.length - completedDocuments.length} document(s)
+                          are still processing or have failed and cannot be selected.
+                        </p>
+                      )}
+                    </>
                   )}
-                </>
-              )}
                 </>
               )}
             </div>
           </div>
-
 
           {/* Messages */}
           <div className="chat-messages min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
@@ -1057,8 +1028,12 @@ function ChatPage() {
                                 }
                                 className="group flex w-full items-start gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
                               >
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition group-hover:bg-blue-100">
-                                  <FileText size={19} />
+                                <div className="shrink-0">
+                                  <FileTypeIcon
+                                    filename={source.document_name}
+                                    size={19}
+                                    className="!h-10 !w-10 !rounded-xl"
+                                  />
                                 </div>
 
                                 <div className="min-w-0 flex-1">
@@ -1082,7 +1057,7 @@ function ChatPage() {
                                     <div
                                       className="h-full rounded-full bg-blue-500"
                                       style={{
-                                        width: `${Math.min(100, Math.max(0, source.similarity_score * 100))}%`
+                                        width: `${Math.min(100, Math.max(0, source.similarity_score * 100))}%`,
                                       }}
                                     />
                                   </div>
@@ -1121,7 +1096,6 @@ function ChatPage() {
             )}
           </div>
 
-
           {/* Error message and retry */}
           {error && (
             <div className="mx-auto flex w-full max-w-3xl items-start gap-2 px-5 pb-3 text-sm text-red-600">
@@ -1144,7 +1118,6 @@ function ChatPage() {
               </div>
             </div>
           )}
-
 
           {/* Question input */}
           <div className="chat-composer-area border-t border-slate-200/80 bg-white p-4 sm:p-5">
@@ -1193,12 +1166,8 @@ function ChatPage() {
   );
 }
 
-
-// Small icon component for the All Documents selector.
 function FilesIcon() {
   return <FileText size={15} />;
 }
 
 export default ChatPage;
-
-
