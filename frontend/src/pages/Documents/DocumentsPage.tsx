@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import {
   Search,
@@ -33,6 +34,11 @@ interface DocumentsResponse {
   page_size: number;
   total_pages: number;
   documents: DocumentItem[];
+}
+
+// Normalize file types: ".docx" and "docx" both become "docx".
+function normalizeFileType(fileType: string): string {
+  return fileType.toLowerCase().trim().replace(/^\./, "");
 }
 
 function formatFileSize(bytes: number): string {
@@ -72,7 +78,8 @@ function DocumentsPage() {
 
   const [previewLoading, setPreviewLoading] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState("");
-  const [previewDocument, setPreviewDocument] = useState<DocumentItem | null>(null);
+  const [previewDocument, setPreviewDocument] =
+    useState<DocumentItem | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
 
   const pageSize = 10;
@@ -111,7 +118,7 @@ function DocumentsPage() {
     void loadDocuments();
   }, [loadDocuments]);
 
-  // Clean up temporary preview URLs.
+  // Clean up preview object URL when it changes or the component unmounts.
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -120,10 +127,18 @@ function DocumentsPage() {
     };
   }, [previewUrl]);
 
+  // Preview PDF, DOCX and TXT documents.
   const handlePreview = async (document: DocumentItem) => {
     try {
       setPreviewLoading(document.id);
       setPreviewError("");
+
+      const extension = normalizeFileType(document.file_type);
+
+      if (!["pdf", "docx", "txt"].includes(extension)) {
+        setPreviewError("Preview is not supported for this file type.");
+        return;
+      }
 
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl);
@@ -139,20 +154,14 @@ function DocumentsPage() {
         }
       );
 
-      const extension = document.file_type.toLowerCase();
-
-      let mimeType = "application/octet-stream";
-
-      if (extension === ".pdf") {
-        mimeType = "application/pdf";
-      } else if (extension === ".docx") {
-        mimeType = "text/html";
-      } else if (extension === ".txt") {
-        mimeType = "text/plain;charset=utf-8";
-      }
+      const mimeTypes: Record<string, string> = {
+        pdf: "application/pdf",
+        docx: "text/html;charset=utf-8",
+        txt: "text/plain;charset=utf-8",
+      };
 
       const blob = new Blob([response.data], {
-        type: mimeType,
+        type: mimeTypes[extension],
       });
 
       const objectUrl = URL.createObjectURL(blob);
@@ -179,6 +188,7 @@ function DocumentsPage() {
     setPreviewError("");
   };
 
+  // Download documents using the authenticated API client.
   const handleDownload = async (document: DocumentItem) => {
     try {
       const response = await apiClient.get(
@@ -302,7 +312,9 @@ function DocumentsPage() {
               <input
                 type="text"
                 value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
+                onChange={(event) =>
+                  setSearchInput(event.target.value)
+                }
                 onKeyDown={(event) => {
                   if (event.key === "Enter") handleSearch();
                 }}
@@ -323,7 +335,9 @@ function DocumentsPage() {
 
             <select
               value={fileType}
-              onChange={(event) => handleFileTypeChange(event.target.value)}
+              onChange={(event) =>
+                handleFileTypeChange(event.target.value)
+              }
               className="premium-input px-4 py-3"
             >
               <option value="">All file types</option>
@@ -334,7 +348,9 @@ function DocumentsPage() {
 
             <select
               value={sortBy}
-              onChange={(event) => handleSortChange(event.target.value)}
+              onChange={(event) =>
+                handleSortChange(event.target.value)
+              }
               className="premium-input px-4 py-3"
             >
               <option value="uploaded_at">Upload date</option>
@@ -411,15 +427,23 @@ function DocumentsPage() {
                     <th className="px-5 py-4 font-medium">Pages</th>
                     <th className="px-5 py-4 font-medium">Uploaded</th>
                     <th className="px-5 py-4 font-medium">Status</th>
-                    <th className="px-5 py-4 text-right font-medium">Actions</th>
+                    <th className="px-5 py-4 text-right font-medium">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
                   {documents.map((document) => {
-                    const supported = [".pdf", ".docx", ".txt"].includes(
-                      document.file_type.toLowerCase()
+                    const normalizedType = normalizeFileType(
+                      document.file_type
                     );
+
+                    const supported = [
+                      "pdf",
+                      "docx",
+                      "txt",
+                    ].includes(normalizedType);
 
                     return (
                       <tr
@@ -440,7 +464,7 @@ function DocumentsPage() {
                                 {document.original_filename}
                               </p>
                               <p className="mt-1 text-xs uppercase text-slate-400">
-                                {document.file_type.replace(".", "")}
+                                {normalizedType}
                               </p>
                             </div>
                           </div>
@@ -472,14 +496,26 @@ function DocumentsPage() {
                           <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => void handlePreview(document)}
-                              disabled={!supported || previewLoading === document.id}
-                              title="Preview document"
+                              onClick={() =>
+                                void handlePreview(document)
+                              }
+                              disabled={
+                                !supported ||
+                                previewLoading === document.id
+                              }
+                              title={
+                                supported
+                                  ? "Preview document"
+                                  : `Preview not supported: ${document.file_type}`
+                              }
                               aria-label={`Preview ${document.original_filename}`}
                               className="rounded-lg border border-blue-100 bg-blue-50 p-2.5 text-blue-600 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               {previewLoading === document.id ? (
-                                <Loader2 size={17} className="animate-spin" />
+                                <Loader2
+                                  size={17}
+                                  className="animate-spin"
+                                />
                               ) : (
                                 <Eye size={17} />
                               )}
@@ -487,7 +523,9 @@ function DocumentsPage() {
 
                             <button
                               type="button"
-                              onClick={() => void handleDownload(document)}
+                              onClick={() =>
+                                void handleDownload(document)
+                              }
                               title="Download document"
                               aria-label={`Download ${document.original_filename}`}
                               className="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:bg-slate-100"
@@ -515,7 +553,9 @@ function DocumentsPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    setCurrentPage((page) => Math.max(1, page - 1))
+                    setCurrentPage((page) =>
+                      Math.max(1, page - 1)
+                    )
                   }
                   disabled={currentPage <= 1}
                   className="inline-flex items-center gap-1 premium-secondary-button disabled:cursor-not-allowed disabled:opacity-40"
@@ -542,13 +582,14 @@ function DocumentsPage() {
           )}
         </div>
 
-        {/* Preview error */}
+        {/* Preview and download errors */}
         {previewError && (
           <div
             role="alert"
             className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             {previewError}
+
             <button
               type="button"
               onClick={() => setPreviewError("")}
@@ -559,7 +600,7 @@ function DocumentsPage() {
           </div>
         )}
 
-        {/* Preview modal */}
+        {/* Document preview modal */}
         {previewDocument && previewUrl && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6"
@@ -574,6 +615,7 @@ function DocumentsPage() {
                   <h3 className="truncate text-sm font-semibold text-slate-900 sm:text-base">
                     {previewDocument.original_filename}
                   </h3>
+
                   <p className="text-xs text-slate-500">
                     Document preview
                   </p>
@@ -590,13 +632,13 @@ function DocumentsPage() {
               </div>
 
               <div className="min-h-0 flex-1 bg-slate-100">
-                {previewDocument.file_type.toLowerCase() === ".pdf" ? (
+                {normalizeFileType(previewDocument.file_type) === "pdf" ? (
                   <iframe
                     src={previewUrl}
                     title="PDF preview"
                     className="h-full w-full border-0"
                   />
-                ) : previewDocument.file_type.toLowerCase() === ".docx" ? (
+                ) : normalizeFileType(previewDocument.file_type) === "docx" ? (
                   <iframe
                     src={previewUrl}
                     title="DOCX preview"
