@@ -1,7 +1,16 @@
 
 import httpx
 
-from app.core.config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from app.core.config import (
+    LLM_PROVIDER,
+    LLM_TIMEOUT_SECONDS,
+    OLLAMA_BASE_URL,
+    OLLAMA_MODEL,
+    GROQ_API_KEY,
+    GROQ_MODEL,
+    GROQ_BASE_URL,
+)
+
 
 async def generate_response(
     prompt: str,
@@ -9,71 +18,124 @@ async def generate_response(
     num_ctx: int | None = None,
 ) -> str:
     """
-    Generate an answer using the local Ollama model.
+    Generate text using the configured LLM provider.
 
-    Args:
-        prompt: Input prompt for the model.
-        num_predict: Maximum number of generated tokens.
-        num_ctx: Optional context-window size.
+    Production: Groq
+    Local development: Ollama
 
-    Returns:
-        Generated text from Ollama.
+    Keeps the existing function signature compatible
+    with the application's AI services.
     """
 
-    url = f"{OLLAMA_BASE_URL}/api/generate"
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("Prompt cannot be empty.")
 
-    options = {
-        "num_predict": num_predict
-    }
+    if num_predict <= 0:
+        raise ValueError("num_predict must be greater than zero.")
 
-    if num_ctx is not None:
-        if num_ctx <= 0:
-            raise ValueError("num_ctx must be greater than zero.")
-
-        options["num_ctx"] = num_ctx
-
-    payload = {
-        "model": OLLAMA_MODEL,
-        "prompt": prompt,
-        "stream": False,
-        "options": options,
-    }
+    if num_ctx is not None and num_ctx <= 0:
+        raise ValueError("num_ctx must be greater than zero.")
 
     timeout = httpx.Timeout(
-        connect=10.0,
-        read=300.0,
+        connect=15.0,
+        read=LLM_TIMEOUT_SECONDS,
         write=30.0,
-        pool=10.0,
+        pool=15.0,
     )
 
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(url, json=payload)
-            response.raise_for_status()
 
-        result = response.json()
-        generated_text = result.get("response", "").strip()
+            if LLM_PROVIDER == "groq":
 
-        if not generated_text:
+                if not GROQ_API_KEY:
+                    raise RuntimeError(
+                        "Groq API key is not configured."
+                    )
+
+                payload = {
+                    "model": GROQ_MODEL,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": prompt,
+                        }
+                    ],
+                    "max_completion_tokens": num_predict,
+                    "temperature": 0.2,
+                }
+
+                response = await client.post(
+                    f"{GROQ_BASE_URL}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {GROQ_API_KEY}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                )
+
+                response.raise_for_status()
+
+                result = response.json()
+
+                generated_text = (
+                    result.get("choices", [{}])[0]
+                    .get("message", {})
+                    .get("content", "")
+                )
+
+            elif LLM_PROVIDER == "ollama":
+
+                options = {
+                    "num_predict": num_predict,
+                }
+
+                if num_ctx is not None:
+                    options["num_ctx"] = num_ctx
+
+                payload = {
+                    "model": OLLAMA_MODEL,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": options,
+                }
+
+                response = await client.post(
+                    f"{OLLAMA_BASE_URL}/api/generate",
+                    json=payload,
+                )
+
+                response.raise_for_status()
+
+                result = response.json()
+                generated_text = result.get("response", "")
+
+            else:
+                raise RuntimeError(
+                    f"Unsupported LLM provider: {LLM_PROVIDER}"
+                )
+
+        if not isinstance(generated_text, str) or not generated_text.strip():
             raise RuntimeError(
-                "Ollama returned an empty response."
+                f"{LLM_PROVIDER} returned an empty response."
             )
 
-        return generated_text
+        return generated_text.strip()
 
     except httpx.TimeoutException as exc:
         raise RuntimeError(
-            "Ollama generation timed out after 300 seconds. "
-            "Try reducing the prompt size or generated token limit."
+            f"{LLM_PROVIDER} generation timed out. "
+            "Please try again."
         ) from exc
 
     except httpx.HTTPStatusError as exc:
         raise RuntimeError(
-            f"Ollama returned HTTP {exc.response.status_code}: "
+            f"{LLM_PROVIDER} returned HTTP "
+            f"{exc.response.status_code}: "
             f"{exc.response.text[:500]}"
         ) from exc
 
     except httpx.RequestError as exc:
         raise RuntimeError(
-            f"Unable to connect to Ollama at {OLLAMA_BASE_URL}: {exc}"
+            f"Unable to connect to {LLM_PROVIDER}: {exc}"
         ) from exc
