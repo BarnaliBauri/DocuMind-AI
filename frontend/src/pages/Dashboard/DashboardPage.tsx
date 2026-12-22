@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import axios from "axios";
@@ -8,8 +8,8 @@ import apiClient from "../../services/api/client";
 
 import {
   FileText,
-  MessageSquare,
-  Search,
+  CheckCircle2,
+  AlertCircle,
   UploadCloud,
   RefreshCw,
   Eye,
@@ -348,6 +348,17 @@ function DashboardPage() {
     }
   };
 
+  const recentProcessed = documents.filter(
+    (document) => document.processing_status === "completed"
+  ).length;
+
+  const recentAttention = documents.filter(
+    (document) =>
+      ["failed", "pending", "processing"].includes(
+        document.processing_status
+      )
+  ).length;
+
   const stats = [
     {
       title: "Total Documents",
@@ -356,16 +367,16 @@ function DashboardPage() {
       icon: FileText,
     },
     {
-      title: "Questions Asked",
-      value: "0",
-      description: "Questions answered by AI",
-      icon: MessageSquare,
+      title: "Recently Processed",
+      value: String(recentProcessed),
+      description: "Completed in the latest 10 documents",
+      icon: CheckCircle2,
     },
     {
-      title: "Searches",
-      value: "0",
-      description: "Semantic searches performed",
-      icon: Search,
+      title: "Needs Attention",
+      value: String(recentAttention),
+      description: "Pending, processing or failed",
+      icon: AlertCircle,
     },
   ];
 
@@ -377,10 +388,10 @@ function DashboardPage() {
       <div className="dashboard-page space-y-7">
 
         {/* Workspace heading */}
-        <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <section className="dashboard-hero flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h3 className="text-2xl font-bold text-slate-900">
-              Your workspace
+              Your knowledge, intelligently organized.
             </h3>
 
             <p className="mt-1 text-sm text-slate-500">
@@ -423,13 +434,13 @@ function DashboardPage() {
 
         {/* Dashboard statistics */}
         <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {stats.map((stat) => {
+          {stats.map((stat, index) => {
             const Icon = stat.icon;
 
             return (
               <div
                 key={stat.title}
-                className="premium-stat-card"
+                className={`premium-stat-card dashboard-stat-card dashboard-stat-card-${index + 1}`}
               >
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-slate-500">
@@ -454,9 +465,9 @@ function DashboardPage() {
         </section>
 
         {/* Document list */}
-        <section className="premium-panel overflow-hidden">
+        <section className="premium-panel dashboard-documents-panel overflow-hidden">
 
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
+          <div className="dashboard-documents-header flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
             <div>
               <h3 className="font-semibold text-slate-900">
                 Your documents
@@ -547,9 +558,21 @@ function DashboardPage() {
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="premium-icon-tile p-2">
-                            <FileText size={19} />
-                          </div>
+                          <div
+  className={`relative flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-xl border ${
+    document.file_type.toLowerCase() === ".pdf"
+      ? "border-red-100 bg-red-50 text-red-600"
+      : document.file_type.toLowerCase() === ".docx"
+        ? "border-blue-100 bg-blue-50 text-blue-600"
+        : "border-emerald-100 bg-emerald-50 text-emerald-600"
+  }`}
+  title={`${document.file_type.replace(".", "").toUpperCase()} document`}
+>
+  <FileText size={21} strokeWidth={2} />
+  <span className="mt-0.5 text-[8px] font-extrabold tracking-wide">
+    {document.file_type.replace(".", "").toUpperCase()}
+  </span>
+</div>
 
                           <div className="max-w-xs">
                             <p className="truncate font-medium text-slate-800">
@@ -653,3 +676,5 @@ function DashboardPage() {
 }
 
 export default DashboardPage;
+
+
