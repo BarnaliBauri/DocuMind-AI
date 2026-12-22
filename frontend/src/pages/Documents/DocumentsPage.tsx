@@ -36,14 +36,48 @@ interface DocumentsResponse {
   documents: DocumentItem[];
 }
 
-// Normalize file types: ".docx" and "docx" both become "docx".
-function normalizeFileType(fileType: string): string {
-  return fileType.toLowerCase().trim().replace(/^\./, "");
+// Detect file type using file_type, MIME type or filename.
+function normalizeFileType(
+  fileType: string,
+  filename: string = ""
+): string {
+  const type = (fileType || "").toLowerCase().trim();
+
+  // MIME type detection
+  if (
+    type.includes("wordprocessingml") ||
+    type.includes("msword")
+  ) {
+    return "docx";
+  }
+
+  if (type.includes("pdf")) return "pdf";
+  if (type.includes("text/plain")) return "txt";
+
+  // Extension detection
+  const normalized = type.replace(/^\./, "");
+
+  if (["pdf", "docx", "txt"].includes(normalized)) {
+    return normalized;
+  }
+
+  // Filename fallback
+  const name = (filename || "").toLowerCase().trim();
+
+  if (name.endsWith(".docx")) return "docx";
+  if (name.endsWith(".pdf")) return "pdf";
+  if (name.endsWith(".txt")) return "txt";
+
+  return "";
 }
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
@@ -118,7 +152,7 @@ function DocumentsPage() {
     void loadDocuments();
   }, [loadDocuments]);
 
-  // Clean up preview object URL when it changes or the component unmounts.
+  // Revoke preview URL when it changes or the component unmounts.
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -133,16 +167,14 @@ function DocumentsPage() {
       setPreviewLoading(document.id);
       setPreviewError("");
 
-      const extension = normalizeFileType(document.file_type);
+      const extension = normalizeFileType(
+        document.file_type,
+        document.original_filename
+      );
 
       if (!["pdf", "docx", "txt"].includes(extension)) {
         setPreviewError("Preview is not supported for this file type.");
         return;
-      }
-
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-        setPreviewUrl("");
       }
 
       setPreviewDocument(null);
@@ -164,9 +196,7 @@ function DocumentsPage() {
         type: mimeTypes[extension],
       });
 
-      const objectUrl = URL.createObjectURL(blob);
-
-      setPreviewUrl(objectUrl);
+      setPreviewUrl(URL.createObjectURL(blob));
       setPreviewDocument(document);
     } catch (err) {
       console.error("Document preview failed:", err);
@@ -179,10 +209,6 @@ function DocumentsPage() {
   };
 
   const closePreview = () => {
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-    }
-
     setPreviewUrl("");
     setPreviewDocument(null);
     setPreviewError("");
@@ -238,7 +264,7 @@ function DocumentsPage() {
   };
 
   const getStatusStyle = (status: string) => {
-    switch (status.toLowerCase()) {
+    switch ((status || "").toLowerCase()) {
       case "completed":
         return "bg-emerald-50 text-emerald-700";
       case "processing":
@@ -436,7 +462,8 @@ function DocumentsPage() {
                 <tbody className="divide-y divide-slate-100">
                   {documents.map((document) => {
                     const normalizedType = normalizeFileType(
-                      document.file_type
+                      document.file_type,
+                      document.original_filename
                     );
 
                     const supported = [
@@ -464,7 +491,7 @@ function DocumentsPage() {
                                 {document.original_filename}
                               </p>
                               <p className="mt-1 text-xs uppercase text-slate-400">
-                                {normalizedType}
+                                {normalizedType || document.file_type}
                               </p>
                             </div>
                           </div>
@@ -632,13 +659,19 @@ function DocumentsPage() {
               </div>
 
               <div className="min-h-0 flex-1 bg-slate-100">
-                {normalizeFileType(previewDocument.file_type) === "pdf" ? (
+                {normalizeFileType(
+                  previewDocument.file_type,
+                  previewDocument.original_filename
+                ) === "pdf" ? (
                   <iframe
                     src={previewUrl}
                     title="PDF preview"
                     className="h-full w-full border-0"
                   />
-                ) : normalizeFileType(previewDocument.file_type) === "docx" ? (
+                ) : normalizeFileType(
+                    previewDocument.file_type,
+                    previewDocument.original_filename
+                  ) === "docx" ? (
                   <iframe
                     src={previewUrl}
                     title="DOCX preview"
