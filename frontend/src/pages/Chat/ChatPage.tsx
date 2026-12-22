@@ -54,20 +54,47 @@ interface ChatMessage {
 
 type DocumentScope = "all" | "selected" | "single" | "collection";
 
-// Normalize Markdown punctuation that may have been escaped by the LLM.
+/**
+ * Normalize Markdown returned with escaped punctuation.
+ * Handles both single and repeated escaping.
+ */
 function normalizeMarkdown(content: string): string {
-  return content.replace(
-    /\\([\\`*_{}\[\]()#+\-.!>])/g,
-    "$1"
+  let normalized = content;
+
+  // Remove repeated escaping before Markdown punctuation.
+  for (let i = 0; i < 3; i++) {
+    normalized = normalized.replace(
+      /\\([\\`*_{}\[\]()#+\-.!>|])/g,
+      "$1"
+    );
+  }
+
+  // Normalize line endings.
+  normalized = normalized.replace(/\r\n?/g, "\n");
+
+  // Separate Markdown table rows when they are returned on one line.
+  normalized = normalized.replace(
+    /(\|[^|\n]+(?:\|[^|\n]+)+\|?)\s+(\|[-:\s|]+\|)\s+(\|[^|\n]+(?:\|[^|\n]+)+\|?)/g,
+    "$1\n$2\n$3"
   );
+
+  // Remove accidental whitespace before Markdown headings.
+  normalized = normalized.replace(
+    /^[ \t]+(?=#{1,6}\s)/gm,
+    ""
+  );
+
+  return normalized.trim();
 }
 
-// Render AI responses as properly formatted Markdown.
+/**
+ * Render assistant responses with GitHub-flavoured Markdown.
+ */
 function AssistantMarkdown({ content }: { content: string }) {
   const normalizedContent = normalizeMarkdown(content);
 
   return (
-    <div className="assistant-markdown min-w-0 break-words text-sm leading-7 text-slate-700">
+    <div className="assistant-markdown min-w-0 break-words text-sm leading-7 text-slate-700 [&>*:first-child]:mt-0">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -251,7 +278,7 @@ function ChatPage() {
   const [collectionsError, setCollectionsError] = useState("");
   const [selectedCollectionId, setSelectedCollectionId] = useState("");
 
-  // Load the authenticated user's conversation list.
+  // Load conversation history.
   const loadConversations = useCallback(async () => {
     try {
       setHistoryError("");
@@ -268,7 +295,7 @@ function ChatPage() {
     void loadConversations();
   }, [loadConversations]);
 
-  // Load the authenticated user's documents.
+  // Load authenticated user's documents.
   const loadDocuments = useCallback(async () => {
     try {
       setDocumentsLoading(true);
@@ -308,6 +335,7 @@ function ChatPage() {
     void loadDocuments();
   }, [loadDocuments]);
 
+  // Load collections.
   const loadCollections = useCallback(async () => {
     try {
       setCollectionsLoading(true);
@@ -351,6 +379,7 @@ function ChatPage() {
     setHistoryError("");
   };
 
+  // Restore an existing conversation.
   const handleSelectConversation = async (id: string) => {
     if (loading || historyLoading || id === conversationId) return;
 
@@ -383,6 +412,7 @@ function ChatPage() {
     }
   };
 
+  // Delete a conversation.
   const handleDeleteConversation = async (id: string) => {
     if (loading || historyLoading || deletingConversationId !== null) {
       return;
@@ -431,6 +461,7 @@ function ChatPage() {
     );
   };
 
+  // Send a question or retry a failed question.
   const handleSend = async (retryQuestion?: string) => {
     const trimmedQuestion = (retryQuestion ?? question).trim();
 
@@ -504,7 +535,6 @@ function ChatPage() {
 
       setMessages((previous) => [...previous, assistantMessage]);
 
-      // Refresh conversation history independently.
       void loadConversations();
     } catch (err) {
       console.error("AI Chat request failed:", err);
