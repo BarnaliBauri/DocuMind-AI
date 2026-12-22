@@ -56,12 +56,10 @@ type DocumentScope = "all" | "selected" | "single" | "collection";
 
 /**
  * Normalize Markdown returned with escaped punctuation.
- * Handles both single and repeated escaping.
  */
 function normalizeMarkdown(content: string): string {
   let normalized = content;
 
-  // Remove repeated escaping before Markdown punctuation.
   for (let i = 0; i < 3; i++) {
     normalized = normalized.replace(
       /\\([\\`*_{}\[\]()#+\-.!>|])/g,
@@ -69,22 +67,39 @@ function normalizeMarkdown(content: string): string {
     );
   }
 
-  // Normalize line endings.
   normalized = normalized.replace(/\r\n?/g, "\n");
 
-  // Separate Markdown table rows when they are returned on one line.
   normalized = normalized.replace(
     /(\|[^|\n]+(?:\|[^|\n]+)+\|?)\s+(\|[-:\s|]+\|)\s+(\|[^|\n]+(?:\|[^|\n]+)+\|?)/g,
     "$1\n$2\n$3"
   );
 
-  // Remove accidental whitespace before Markdown headings.
   normalized = normalized.replace(
     /^[ \t]+(?=#{1,6}\s)/gm,
     ""
   );
 
   return normalized.trim();
+}
+
+/**
+ * Clean Markdown formatting for compact conversation previews.
+ * The complete original message remains unchanged in storage.
+ */
+function cleanConversationPreview(content: string): string {
+  return normalizeMarkdown(content)
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/_(.*?)_/g, "$1")
+    .replace(/~~(.*?)~~/g, "$1")
+    .replace(/`{1,3}([^`]+)`{1,3}/g, "$1")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*\d+\.\s+/gm, "")
+    .replace(/\n+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -258,7 +273,6 @@ function ChatPage() {
   const [error, setError] = useState("");
   const [failedQuestion, setFailedQuestion] = useState("");
 
-  // Document selection state.
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [documentsLoading, setDocumentsLoading] = useState(true);
   const [documentsError, setDocumentsError] = useState("");
@@ -278,7 +292,6 @@ function ChatPage() {
   const [collectionsError, setCollectionsError] = useState("");
   const [selectedCollectionId, setSelectedCollectionId] = useState("");
 
-  // Load conversation history.
   const loadConversations = useCallback(async () => {
     try {
       setHistoryError("");
@@ -295,7 +308,6 @@ function ChatPage() {
     void loadConversations();
   }, [loadConversations]);
 
-  // Load authenticated user's documents.
   const loadDocuments = useCallback(async () => {
     try {
       setDocumentsLoading(true);
@@ -335,7 +347,6 @@ function ChatPage() {
     void loadDocuments();
   }, [loadDocuments]);
 
-  // Load collections.
   const loadCollections = useCallback(async () => {
     try {
       setCollectionsLoading(true);
@@ -379,7 +390,6 @@ function ChatPage() {
     setHistoryError("");
   };
 
-  // Restore an existing conversation.
   const handleSelectConversation = async (id: string) => {
     if (loading || historyLoading || id === conversationId) return;
 
@@ -412,7 +422,6 @@ function ChatPage() {
     }
   };
 
-  // Delete a conversation.
   const handleDeleteConversation = async (id: string) => {
     if (loading || historyLoading || deletingConversationId !== null) {
       return;
@@ -461,7 +470,6 @@ function ChatPage() {
     );
   };
 
-  // Send a question or retry a failed question.
   const handleSend = async (retryQuestion?: string) => {
     const trimmedQuestion = (retryQuestion ?? question).trim();
 
@@ -657,6 +665,10 @@ function ChatPage() {
                     const isDeleting =
                       deletingConversationId === conversation.conversation_id;
 
+                    const preview = cleanConversationPreview(
+                      conversation.preview || "No messages"
+                    );
+
                     return (
                       <div
                         key={conversation.conversation_id}
@@ -701,8 +713,12 @@ function ChatPage() {
                                 {conversation.title || "New conversation"}
                               </p>
 
-                              <p className="mt-1 truncate text-xs text-slate-500">
-                                {conversation.preview || "No messages"}
+                              {/* Clean Markdown preview */}
+                              <p
+                                className="mt-1 truncate text-xs text-slate-500"
+                                title={preview}
+                              >
+                                {preview || "No messages"}
                               </p>
 
                               <p className="mt-2 text-[10px] text-slate-400">
