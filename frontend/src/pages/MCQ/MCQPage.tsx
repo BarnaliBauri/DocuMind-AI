@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -206,7 +207,7 @@ function MCQPage() {
 
               <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 md:text-base">
                 Generate personalized multiple-choice quizzes from your
-                uploaded documents using your local AI model.
+                uploaded documents using AI.
               </p>
             </div>
 
@@ -230,8 +231,8 @@ function MCQPage() {
 
             <div className="col-span-2 rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur md:col-span-1">
               <Zap className="mb-3 text-amber-300" size={20} />
-              <p className="text-2xl font-bold">Local AI</p>
-              <p className="mt-1 text-xs text-slate-300">Powered by Ollama</p>
+              <p className="text-2xl font-bold">Groq AI</p>
+              <p className="mt-1 text-xs text-slate-300">Powered by Groq</p>
             </div>
           </div>
         </section>
@@ -262,8 +263,8 @@ function MCQPage() {
             </h3>
 
             <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
-              Your local AI model is analyzing the document and generating
-              questions. This can take a couple of minutes on CPU-based systems.
+              Groq AI is analyzing your document and generating
+              questions. This may take a little time.
               Please keep this page open.
             </p>
 
